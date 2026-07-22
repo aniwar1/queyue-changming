@@ -266,7 +266,7 @@ export class WangRongGame {
       barrierActive: this.barrierHp > 0, wingmen: this.wingmen.length, partnerNames: this.wingmen.map((wing) => this.spiritName(wing.partner)), bossAlive: bosses.length,
       bossRaging: bosses.some((enemy) => enemy.raging), bossName: leadBoss?.name ?? '', bossHpFrac: leadBoss ? Math.max(0, leadBoss.hp / leadBoss.maxHp) : 0,
       eliteAlive: this.enemies.filter((enemy) => enemy.elite && enemy.hp > 0).length,
-      attackFormName: attackMode?.name ?? `形态 ${this.stats.attackForm}`, attackFormLevel: attackLevel, attackFormNext: this.attackUpgradeText(this.stats.attackForm, attackLevel + 1),
+      attackFormName: this.stats.attackForm === 2 ? '裂空剑罡' : attackMode?.name ?? `形态 ${this.stats.attackForm}`, attackFormLevel: attackLevel, attackFormNext: this.attackUpgradeText(this.stats.attackForm, attackLevel + 1),
       ultimateFormName: ultimateForm?.shortName ?? ultimateForm?.name ?? `剑阵 ${this.stats.ultForm}`, ultimateFormLevel: ultimateLevel,
       ultimateFormNext: this.ultimateUpgradeText(this.stats.ultForm, ultimateLevel + 1), nextMilestoneIn: 3 - this.level % 3 || 3,
     }
@@ -881,14 +881,13 @@ export class WangRongGame {
     for (const bolt of this.bolts) {
       bolt.age++
       if (bolt.form === 1 || bolt.form === 9) this.steerBolt(bolt, bolt.form === 9 ? 0.2 : 0.12)
-      if (bolt.form === 2 && bolt.vx > 0 && bolt.x >= WIDTH - 90) { const a = Math.atan2(HERO.y - bolt.y, HERO.x - bolt.x); const speed = Math.hypot(bolt.vx, bolt.vy); bolt.vx = Math.cos(a) * speed; bolt.vy = Math.sin(a) * speed; bolt.hitIds.clear() }
       if (bolt.form === 4) { const wave = Math.sin(bolt.age * 0.36 + bolt.phase * Math.PI) * 2.8; const len = Math.hypot(bolt.baseVx, bolt.baseVy) || 1; bolt.x += bolt.vx + (-bolt.baseVy / len) * wave; bolt.y += bolt.vy + (bolt.baseVx / len) * wave } else { bolt.x += bolt.vx; bolt.y += bolt.vy }
-      const maxAge = bolt.form === 2 ? 320 : 96
+      const maxAge = bolt.form === 2 ? 190 : 96
       if (bolt.age > maxAge || bolt.x < -60 || bolt.x > WIDTH + 60 || bolt.y < -60 || bolt.y > HEIGHT + 60) continue
       let consumed = false
       for (const enemy of this.nearbyEnemies(bolt.x, bolt.y, bolt.r)) {
         if (enemy.hp <= 0 || bolt.hitIds.has(enemy.uid) || !this.circlesOverlap(bolt.x, bolt.y, bolt.r, enemy.x, enemy.y, enemy.r)) continue
-        if (enemy.deflectChance > 0 && Math.random() < enemy.deflectChance) {
+        if (bolt.form !== 2 && enemy.deflectChance > 0 && Math.random() < enemy.deflectChance) {
           const angle = Math.atan2(BASE.y - bolt.y, BASE.x - bolt.x); const speed = Math.max(5.5, Math.hypot(bolt.vx, bolt.vy) * .62)
           this.enemyBolts.push({ x: bolt.x, y: bolt.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, r: Math.max(4, bolt.r * .72), dmg: Math.max(2, bolt.dmg * .42), age: 0, color: PAL.gold, ownerUid: enemy.uid })
           this.burst(bolt.x, bolt.y, PAL.gold, 7); consumed = true; break
@@ -1217,7 +1216,13 @@ export class WangRongGame {
     const c = this.ctx; const skillColor = this.attackColor()
     for (const b of this.bolts) { const angle = Math.atan2(b.vy, b.vx); const color = b.kind === 'skill' ? skillColor : b.kind === 'wingman' ? PAL.wing : PAL.jade; const s = Math.max(.55, b.r / (b.form === 0 ? 11 : b.form === 2 ? 24 : b.form === 6 ? 8 : 4.5)); c.save(); c.translate(b.x, b.y); c.rotate(angle); c.scale(s, s); c.strokeStyle = color; c.fillStyle = color; c.lineWidth = 3
       if (b.form === 0) { c.globalAlpha = .65; c.beginPath(); c.ellipse(0, 0, 15, 7, 0, -1.1, 1.1); c.stroke(); c.globalAlpha = 1; c.lineWidth = 1.5; c.strokeStyle = PAL.paper; c.stroke() }
-      else if (b.form === 2) { c.globalAlpha = .18; c.lineWidth = 15; c.beginPath(); c.arc(-5, 0, 28, -1.12, 1.12); c.stroke(); c.globalAlpha = .78; c.lineWidth = 7; c.stroke(); c.globalAlpha = 1; c.strokeStyle = PAL.paper; c.lineWidth = 2.2; c.beginPath(); c.arc(-5, 0, 30, -1.08, 1.08); c.stroke(); c.strokeStyle = color; c.lineWidth = 2; c.beginPath(); c.moveTo(7, -24); c.quadraticCurveTo(21, 0, 7, 24); c.stroke() }
+      else if (b.form === 2) {
+        c.globalAlpha = .16; c.fillStyle = color; c.beginPath(); c.moveTo(-42, -8); c.quadraticCurveTo(2, -31, 51, 0); c.quadraticCurveTo(4, 15, -42, 8); c.quadraticCurveTo(-25, 0, -42, -8); c.fill()
+        c.globalAlpha = .82; c.beginPath(); c.moveTo(-34, -4); c.quadraticCurveTo(6, -22, 47, 0); c.quadraticCurveTo(7, 9, -34, 4); c.quadraticCurveTo(-20, 0, -34, -4); c.fill()
+        c.globalAlpha = 1; c.fillStyle = PAL.paper; c.beginPath(); c.moveTo(-27, -1.4); c.quadraticCurveTo(12, -8, 52, 0); c.quadraticCurveTo(10, 3.2, -27, 1.4); c.closePath(); c.fill()
+        c.strokeStyle = color; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-29, -3); c.quadraticCurveTo(10, -17, 48, 0); c.stroke()
+        c.globalAlpha = .35; c.lineWidth = 2; c.beginPath(); c.moveTo(-31, -9); c.lineTo(-57, -3); c.moveTo(-33, 8); c.lineTo(-52, 4); c.stroke(); c.globalAlpha = 1
+      }
       else if (b.form === 3) { c.beginPath(); c.moveTo(7, 0); c.lineTo(-6, -3); c.lineTo(-3, 3); c.closePath(); c.fill() }
       else if (b.form === 4) { c.beginPath(); c.arc(0, 0, 5, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.moveTo(-8, 0); c.lineTo(8, 0); c.stroke() }
       else if (b.form === 5) { c.beginPath(); c.moveTo(-8, 3); c.lineTo(-3, -3); c.lineTo(1, 3); c.lineTo(5, -3); c.lineTo(9, 0); c.stroke() }

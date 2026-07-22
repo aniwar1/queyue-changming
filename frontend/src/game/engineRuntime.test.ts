@@ -138,22 +138,31 @@ describe('data-driven attack forms', () => {
     expect(Math.hypot(swordArc.vx, swordArc.vy)).toBeLessThanOrEqual(8)
     expect(swordArc.r).toBeGreaterThanOrEqual(16)
     expect(game.heroAttackFrames).toBeGreaterThan(0)
+    expect(game.snapshot().attackFormName).toBe('裂空剑罡')
   })
 
-  it('lets the returning sword cross the middle and turn only at the enemy edge', () => {
+  it('keeps sword qi moving forward and removes it after it leaves the battlefield', () => {
     const game = createGame() as any
-    game.bolts = [{ x: 600, y: 360, vx: 14, vy: 0, baseVx: 14, baseVy: 0, r: 4.5, dmg: 10, pierce: 1, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 2, age: 31, phase: 0, hitIds: new Set() }]
+    game.bolts = [{ x: 1190, y: 360, vx: 7.2, vy: 0, baseVx: 7.2, baseVy: 0, r: 24, dmg: 10, pierce: 1, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 2, age: 31, phase: 0, hitIds: new Set() }]
     game.updateBolts()
-    expect(game.bolts[0]).toMatchObject({ x: 614, vx: 14 })
+    expect(game.bolts[0]).toMatchObject({ x: 1197.2, vx: 7.2 })
 
-    game.bolts[0].x = 1190
+    game.bolts[0].x = 1338
     game.updateBolts()
-    expect(game.bolts[0].vx).toBeLessThan(0)
+    expect(game.bolts).toHaveLength(0)
+  })
 
-    game.bolts[0].x = 900
-    game.bolts[0].age = 100
+  it('lets sword qi cut through reflection affixes instead of becoming an enemy projectile', () => {
+    const game = createGame() as any
+    const enemy = game.makeEnemy(monster(), 360, [])
+    enemy.x = 300
+    enemy.speed = 0
+    enemy.deflectChance = 1
+    game.enemies = [enemy]
+    game.bolts = [{ x: 293, y: 360, vx: 7.2, vy: 0, baseVx: 7.2, baseVy: 0, r: 24, dmg: 10, pierce: 1, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 2, age: 1, phase: 0, hitIds: new Set() }]
     game.updateBolts()
-    expect(game.bolts).toHaveLength(1)
+    expect(enemy.hp).toBeLessThan(enemy.maxHp)
+    expect(game.enemyBolts).toHaveLength(0)
   })
 
   it('turns recruited companions into named spirit pets that hold formation beside the hero', () => {

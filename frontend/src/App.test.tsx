@@ -35,6 +35,8 @@ describe('App without the score ledger', () => {
     expect(screen.getByRole('img', { name: '王荣荣的3D人物形象' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '沈曜的3D人物形象' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '裴凌霄的3D人物形象' })).toBeInTheDocument()
+    expect(screen.getByText('裂空剑罡')).toBeInTheDocument()
+    expect(screen.getByText('剑罡缓行，锋芒宽阔，贯穿敌阵后消散，不会折返。')).toBeInTheDocument()
     expect(screen.getByText('50%')).toBeInTheDocument()
     expect(screen.getByText('104%')).toBeInTheDocument()
     expect(screen.getByText('37%')).toBeInTheDocument()

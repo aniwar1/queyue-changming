@@ -135,8 +135,10 @@ function HeroSelect({ heroes, onSelect }: { heroes: HeroDef[]; onSelect: (hero: 
         <p>人物的伤害、攻速、暴击率和初始攻击形态都不同，进入战场后仍可通过升级切换其他形态。</p>
       </header>
       <div className="hero-roster">
-        {heroes.map((hero) => (
-          <article className={`hero-entry hero-${hero.attackKind}`} key={hero.id}>
+        {heroes.map((hero) => {
+          const attackName = hero.attackKind === 'sword' ? '裂空剑罡' : hero.attackName
+          const description = hero.attackKind === 'sword' ? '剑罡缓行，锋芒宽阔，贯穿敌阵后消散，不会折返。' : hero.description
+          return <article className={`hero-entry hero-${hero.attackKind}`} key={hero.id}>
             <div className={`hero-portrait silhouette-${hero.visualProfile.silhouette}`}>
               <img className="hero-art" src={HERO_ART[hero.attackKind]} alt={`${hero.name}的3D人物形象`} decoding="async" draggable={false} />
               <span className="portrait-shade" aria-hidden="true" />
@@ -145,8 +147,8 @@ function HeroSelect({ heroes, onSelect }: { heroes: HeroDef[]; onSelect: (hero: 
             <div className="hero-copy">
               <span className="hero-title">{hero.title}</span>
               <h3>{hero.name}</h3>
-              <strong>{hero.attackName}</strong>
-              <p>{hero.description}</p>
+              <strong>{attackName}</strong>
+              <p>{description}</p>
               <dl>
                 <div><dt>攻击伤害</dt><dd>{hero.baseStats.boltDamage}</dd></div>
                 <div><dt>攻击速度</dt><dd>{Math.round(50 / hero.baseStats.fireCdMul)}%</dd></div>
@@ -155,7 +157,7 @@ function HeroSelect({ heroes, onSelect }: { heroes: HeroDef[]; onSelect: (hero: 
               <button type="button" className="btn hero-pick" onClick={() => onSelect(hero)}>选择{hero.name}</button>
             </div>
           </article>
-        ))}
+        })}
       </div>
     </section>
   )
