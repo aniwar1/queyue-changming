@@ -1,11 +1,20 @@
 import { ArrowLeft, Crosshair, Music, Play, Radio, RefreshCw, Sparkles, Swords, Volume2, VolumeX, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import homeHeroesArt from './assets/home-heroes-3d-v1.png'
+import heroPeiLingxiaoArt from './assets/hero-peilingxiao-3d-v2.png'
+import heroShenYaoArt from './assets/hero-shenyao-3d-v2.png'
+import heroWangRongrongArt from './assets/hero-wangrongrong-3d-v2.png'
 import GameCanvas from './components/GameCanvasAdvanced'
 import { GameAudio } from './game/audio'
 import { fetchGameConfig, type GameConfig, type HeroDef } from './game/runtimeConfig'
 
 type Screen = 'menu' | 'heroes' | 'play'
+
+const HERO_ART: Record<HeroDef['attackKind'], string> = {
+  wave: heroWangRongrongArt,
+  laser: heroShenYaoArt,
+  sword: heroPeiLingxiaoArt,
+}
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('menu')
@@ -129,7 +138,7 @@ function HeroSelect({ heroes, onSelect }: { heroes: HeroDef[]; onSelect: (hero: 
         {heroes.map((hero) => (
           <article className={`hero-entry hero-${hero.attackKind}`} key={hero.id}>
             <div className={`hero-portrait silhouette-${hero.visualProfile.silhouette}`}>
-              <img className="hero-art" src={homeHeroesArt} alt={`${hero.name}的3D人物形象`} />
+              <img className="hero-art" src={HERO_ART[hero.attackKind]} alt={`${hero.name}的3D人物形象`} />
               <span className="portrait-shade" aria-hidden="true" />
               <span className="portrait-effect">{hero.attackKind === 'laser' ? <Zap size={36} /> : hero.attackKind === 'sword' ? <Swords size={36} /> : <Sparkles size={36} />}</span>
             </div>
@@ -140,7 +149,7 @@ function HeroSelect({ heroes, onSelect }: { heroes: HeroDef[]; onSelect: (hero: 
               <p>{hero.description}</p>
               <dl>
                 <div><dt>攻击伤害</dt><dd>{hero.baseStats.boltDamage}</dd></div>
-                <div><dt>攻击速度</dt><dd>{Math.round(100 / hero.baseStats.fireCdMul)}%</dd></div>
+                <div><dt>攻击速度</dt><dd>{Math.round(50 / hero.baseStats.fireCdMul)}%</dd></div>
                 <div><dt>暴击率</dt><dd>{Math.round(hero.baseStats.critChance * 100)}%</dd></div>
               </dl>
               <button type="button" className="btn hero-pick" onClick={() => onSelect(hero)}>选择{hero.name}</button>

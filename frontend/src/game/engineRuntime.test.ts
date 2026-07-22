@@ -35,6 +35,13 @@ function monster(overrides: Partial<MonsterDef> = {}): MonsterDef {
 }
 
 describe('data-driven attack forms', () => {
+  it('halves the base attack cadence while preserving fire-rate upgrades', () => {
+    const game = createGame() as any
+    expect(game.fireCd()).toBe(22)
+    game.applyEffect('fireRate', .5)
+    expect(game.fireCd()).toBe(11)
+  })
+
   it('raises experience requirements and opens fixed three-track milestones every third level', () => {
     const game = createGame() as any
     expect(game.snapshot().nextXp).toBeGreaterThan(58)

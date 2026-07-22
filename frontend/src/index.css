@@ -444,16 +444,13 @@ canvas:focus-visible {
   height: 100%;
   display: block;
   object-fit: cover;
-  transform: scale(3.45);
+  object-position: center 30%;
+  transform: scale(1.01);
   transition: transform 420ms var(--ease), filter 220ms var(--ease);
 }
 
-.hero-wave .hero-art { transform-origin: 84% 30%; }
-.hero-laser .hero-art { transform-origin: 47% 39%; }
-.hero-sword .hero-art { transform-origin: 106% 35%; }
-
 .hero-entry:hover .hero-art {
-  transform: scale(3.58);
+  transform: scale(1.045);
   filter: saturate(1.07) contrast(1.03);
 }
 

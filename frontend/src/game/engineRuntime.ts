@@ -284,7 +284,7 @@ export class WangRongGame {
     if (this.stagePhase === 'break') return '准备'; if (this.stagePhase === 'minions') return '敌群'; if (this.stagePhase === 'boss') return '首领'; return '最终战'
   }
   private emit(): void { this.cb.onState(this.snapshot()) }
-  private fireCd(): number { return Math.max(3, Math.round(11 * this.stats.fireCdMul)) }
+  private fireCd(): number { return Math.max(3, Math.round(22 * this.stats.fireCdMul)) }
   private ultCd(): number { return Math.max(150, Math.round(480 * this.stats.ultCdMul)) }
 
   private onDown = (event: PointerEvent): void => {
