@@ -1,0 +1,6 @@
+# Placeholder directory for database migration scripts
+#
+# Universal-dataset apps usually do not create tables here — create tables / import data with uds-cli directly on the dataset schema:
+#   uds-cli exec --mode writer "CREATE TABLE uds_{dataset_id}.xxx (...)"
+#   uds-cli import --table uds_{dataset_id}.xxx ./data.csv
+# This directory is kept to support SQL that must ship with the app (if any; executed in filename order).

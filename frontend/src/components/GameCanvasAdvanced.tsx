@@ -1,0 +1,121 @@
+import { useEffect, useRef, useState } from 'react'
+import { WangRongGame, type GameSnapshot } from '../game/enginePhaser'
+import type { GameAudio } from '../game/audio'
+import type { GameConfig, HeroDef } from '../game/runtimeConfig'
+import '../advanced.css'
+
+type BootState = 'booting' | 'ready' | 'error'
+
+export default function GameCanvasAdvanced({ config, hero, audio }: { config: GameConfig; hero: HeroDef; audio: GameAudio | null }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const gameRef = useRef<WangRongGame | null>(null)
+  const [snap, setSnap] = useState<GameSnapshot | null>(null)
+  const [bootState, setBootState] = useState<BootState>('booting')
+  const [bootError, setBootError] = useState('')
+  const [retryKey, setRetryKey] = useState(0)
+
+  useEffect(() => {
+    if (!canvasRef.current) return
+    setBootState('booting')
+    setBootError('')
+    try {
+      const game = new WangRongGame(canvasRef.current, { onState: setSnap }, { config, hero, audio })
+      gameRef.current = game
+      setSnap(game.snapshot())
+      game.start()
+      setBootState('ready')
+      return () => {
+        game.destroy()
+        if (gameRef.current === game) gameRef.current = null
+      }
+    } catch (error) {
+      gameRef.current = null
+      setBootError(error instanceof Error ? error.message : '战场未能加载')
+      setBootState('error')
+    }
+  }, [retryKey, config, hero, audio])
+
+  const hp = snap?.crystalHp ?? 100
+  const hpMax = snap?.crystalMax ?? 100
+  const hpFrac = Math.max(0, Math.min(1, hp / hpMax))
+  const xp = snap?.xp ?? 0
+  const nextXp = snap?.nextXp ?? 1
+  const xpFrac = Math.max(0, Math.min(1, xp / nextXp))
+  const ultReady = (snap?.ultFrac ?? 0) >= 1 && snap?.status === 'playing'
+  const endState = snap?.status === 'gameover' || snap?.status === 'victory'
+  const partnerNames = snap?.partnerNames ?? []
+
+  return (
+    <section className="combat-console">
+      <header className="combat-strip">
+        <div className={`boot-status boot-${bootState}`} role="status" aria-live="polite">
+          <span className="boot-dot" aria-hidden="true" />
+          {bootState === 'booting' && '正在加载战场'}
+          {bootState === 'ready' && `${hero.name} 已出阵`}
+          {bootState === 'error' && `战场未就绪：${bootError}`}
+          {bootState === 'error' && <button type="button" className="boot-retry" onClick={() => setRetryKey((key) => key + 1)}>重新加载</button>}
+        </div>
+        <div className="combat-score">
+          <span>第 {snap?.stage ?? 1} 关 · {snap?.stagePhase ?? '准备'}</span>
+          <strong>{(snap?.score ?? 0).toLocaleString()} <small>得分</small></strong>
+        </div>
+        <div className="combat-meter">
+          <span><b>据点生命</b>{hp} / {hpMax}</span>
+          <div className={`hpbar ${hpFrac <= 0.3 ? 'low' : ''}`}><i style={{ width: `${hpFrac * 100}%` }} /></div>
+        </div>
+        <div className="combat-meter">
+          <span><b>等级 {snap?.level ?? 1}</b>{xp} / {nextXp} 经验</span>
+          <div className="xpbar"><i style={{ width: `${xpFrac * 100}%` }} /></div>
+        </div>
+        <div className="combat-assets">
+          <span><b>{snap?.kills ?? 0}</b> 击杀</span>
+          <span title={partnerNames.join('、')}>{partnerNames[0] ? `${partnerNames[0]}${partnerNames.length > 1 ? ` 等${partnerNames.length}人` : ''}` : '尚未结识伙伴'}</span>
+          <span>{snap?.barrierMax ? `${snap.barrierHp}/${snap.barrierMax} 护盾` : '未解锁护盾'}</span>
+        </div>
+        <button className={`ult ult-button ${ultReady ? 'ult-ready' : ''}`} onClick={() => gameRef.current?.castUltimate()} disabled={!ultReady} title="释放大招">
+          <span className="ult-key">{ultReady ? 'R' : Math.ceil((1 - (snap?.ultFrac ?? 0)) * 8)}</span>
+          <span className="ult-copy"><small>大招</small><b>{ultReady ? '可释放' : '冷却中'}</b></span>
+        </button>
+      </header>
+
+      <div className="stage combat-viewport">
+        <canvas ref={canvasRef} aria-label={`${hero.name}的却月战场`} />
+        {snap?.status === 'choosing' && (
+          <div className="veil">
+            <div className="panel skill-panel">
+              <p className="panel-kicker">等级提升</p>
+              <h2>选择升级</h2>
+              <p className="sub">选一个，立即生效。描述中的伤害、暴击率、减速和攻速均为实际数值。</p>
+              <div className="skill-options">
+                {snap.choices.map((choice) => (
+                  <button key={choice.id} className={`skill-card skill-${choice.track}`} onClick={() => gameRef.current?.selectSkill(choice.id)}>
+                    <span className="track">{trackLabel(choice.track)}</span><b>{choice.name}</b><span>{choice.desc}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+        {endState && snap && (
+          <div className="veil">
+            <div className="panel">
+              <p className="panel-kicker">{snap.status === 'victory' ? '六关通过' : '本局结束'}</p>
+              <h2>{snap.status === 'victory' ? '却月长明' : '据点失守'}</h2>
+              <p className="sub">{snap.status === 'victory' ? '五名首领全部击退。' : `你坚持到第 ${snap.stage} 关，调整构筑后再试一次。`}</p>
+              <div className="big-score">{snap.score.toLocaleString()}<span className="unit">得分</span></div>
+              <p className="stat-line">击杀 <b>{snap.kills}</b> · 时长 <b>{snap.seconds}</b> 秒 · 等级 <b>{snap.level}</b></p>
+              <div className="panel-actions"><button className="btn" onClick={() => gameRef.current?.restart()}>再玩一局</button></div>
+            </div>
+          </div>
+        )}
+      </div>
+      <footer className="combat-hints" aria-label="操作提示">
+        <span><kbd>按住</kbd> 连续攻击</span><span><kbd>R / 空格</kbd> 释放大招</span><span><kbd>升级</kbd> 三选一</span>
+      </footer>
+    </section>
+  )
+}
+
+function trackLabel(track: string): string {
+  return ({ projectile: '攻击形态', tempo: '攻速', crit: '暴击', ultimate: '大招', barrier: '护盾', wingman: '伙伴', control: '控制', survival: '生存', economy: '成长', boss: '首领' } as Record<string, string>)[track] ?? track
+}

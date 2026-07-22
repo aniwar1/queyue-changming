@@ -1,0 +1,12 @@
+**/.git
+**/node_modules
+**/node_modules.broken.*
+**/__pycache__
+**/*.pyc
+frontend/dist
+backend/static
+backend.log
+frontend.log
+dev-run.sh
+Dockerfile
+.env

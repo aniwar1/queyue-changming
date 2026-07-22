@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="oklch(0.245 0.028 270)"/>
+  <path d="M14 14h36v36H14z" fill="none" stroke="oklch(0.78 0.13 79)" stroke-width="3"/>
+  <text x="32" y="43" text-anchor="middle" font-size="31" font-family="serif" font-weight="700" fill="oklch(0.86 0.09 82)">荣</text>
+</svg>

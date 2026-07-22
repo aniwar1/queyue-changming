@@ -1,0 +1,101 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import GameCanvasAdvanced from './GameCanvasAdvanced'
+import { WangRongGame } from '../game/enginePhaser'
+import { gameConfigFixture, heroFixture } from '../test/gameConfigFixture'
+
+const MockWangRongGame = vi.mocked(WangRongGame)
+
+const snapshot = {
+  status: 'playing',
+  score: 0,
+  stage: 1,
+  stageName: '外线遭遇',
+  stagePhase: '整备',
+  crystalHp: 140,
+  crystalMax: 140,
+  kills: 0,
+  seconds: 0,
+  level: 1,
+  xp: 0,
+  nextXp: 80,
+  ultFrac: 1,
+  choices: [],
+  wingmen: 0,
+  barrierHp: 0,
+  barrierMax: 0,
+  bossAlive: 0,
+}
+
+const start = vi.fn()
+const destroy = vi.fn()
+
+vi.mock('../game/enginePhaser', () => ({
+  WangRongGame: vi.fn().mockImplementation((_canvas, callbacks) => ({
+    snapshot: () => snapshot,
+    start: () => {
+      start()
+      callbacks.onState(snapshot)
+    },
+    destroy,
+    restart: vi.fn(),
+    castUltimate: vi.fn(),
+    selectSkill: vi.fn(),
+  })),
+}))
+
+describe('GameCanvasAdvanced boot flow', () => {
+  const props = { config: gameConfigFixture, hero: heroFixture, audio: null }
+  beforeEach(() => {
+    start.mockClear()
+    destroy.mockClear()
+    MockWangRongGame.mockClear()
+    Object.assign(snapshot, { status: 'playing', choices: [] })
+  })
+
+  it('confirms that the battlefield is ready after the engine starts', async () => {
+    render(<GameCanvasAdvanced {...props} />)
+
+    expect(await screen.findByText('王荣荣 已出阵')).toBeInTheDocument()
+    expect(start).toHaveBeenCalledOnce()
+  })
+
+  it('shows a recoverable error when the engine cannot start', async () => {
+    MockWangRongGame.mockImplementationOnce(() => {
+      throw new Error('Canvas context unavailable')
+    })
+
+    render(<GameCanvasAdvanced {...props} />)
+
+    expect(await screen.findByText(/战场未就绪/)).toHaveTextContent('Canvas context unavailable')
+    fireEvent.click(screen.getByRole('button', { name: '重新加载' }))
+    expect(await screen.findByText('王荣荣 已出阵')).toBeInTheDocument()
+    expect(MockWangRongGame).toHaveBeenCalledTimes(2)
+  })
+
+  it('renders a readable track label when an upgrade choice appears', async () => {
+    Object.assign(snapshot, {
+      status: 'choosing',
+      choices: [{
+        id: 'wingman-one',
+        name: '苍穹僚机',
+        desc: '召唤一架自动索敌的僚机',
+        track: 'wingman',
+      }],
+    })
+
+    render(<GameCanvasAdvanced {...props} />)
+    expect(await screen.findByText('伙伴')).toBeInTheDocument()
+  })
+
+  it('ends a run without asking the player to join a score ledger', async () => {
+    Object.assign(snapshot, { status: 'victory', score: 18600, kills: 142, seconds: 300, level: 12 })
+
+    render(<GameCanvasAdvanced {...props} />)
+
+    expect(await screen.findByText('却月长明')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '再玩一局' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByText(/折桂|榜|入册|留名/)).not.toBeInTheDocument()
+  })
+})

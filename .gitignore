@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+# Left behind when ensure_deps moves an incomplete directory aside during reinstall — do not commit
+node_modules.broken.*/
+node_modules.old*/
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Logs (run-dev.sh writes these)
+*.log
+
+# Local environment (contains DATASETS_DATABASE_URL with credentials — DO NOT COMMIT)
+.env
+.env.local
+backend/.env
+backend/.env.local
+# Keep .env.example tracked
+
+# Local data (SQLite legacy)
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Test
+coverage/
+
+# Misc
+output/playwright/
+.playwright-cli/
+*.tmp
+*.bak
