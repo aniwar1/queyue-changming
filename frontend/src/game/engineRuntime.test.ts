@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { WangRongGame } from './engineRuntime'
+import { ELITE_AFFIX_POOL, WangRongGame } from './engineRuntime'
 import { gameConfigFixture, heroFixture } from '../test/gameConfigFixture'
-import type { GameConfig } from './runtimeConfig'
+import type { GameConfig, MonsterDef } from './runtimeConfig'
 
 const config: GameConfig = {
   ...gameConfigFixture,
@@ -17,6 +17,10 @@ function createGame(): WangRongGame {
   const canvas = document.createElement('canvas')
   vi.spyOn(canvas, 'getContext').mockReturnValue({} as CanvasRenderingContext2D)
   return new WangRongGame(canvas, { onState: vi.fn() }, { config, hero: heroFixture, audio: null })
+}
+
+function monster(overrides: Partial<MonsterDef> = {}): MonsterDef {
+  return { id: 'iron_guard', name: '试炼敌', glyph: '敌', visualForm: 'armored_guard', kind: 'minion', hp: 100, r: 18, speed: 1, dmg: 8, score: 10, armor: 0, color: 'rgb(120,80,60)', accent: 'rgb(230,180,90)', ...overrides }
 }
 
 describe('data-driven attack forms', () => {
@@ -72,5 +76,61 @@ describe('data-driven attack forms', () => {
     game.addWingmen(2)
     expect(game.snapshot().partnerNames).toEqual(['曜承锋', '苏月弦'])
     expect(game.wingmen.map((wing: any) => wing.partner.role)).toEqual(['战士', '射手'])
+  })
+
+  it('offers dozens of composable elite affixes including the requested archetypes', () => {
+    expect(ELITE_AFFIX_POOL.length).toBeGreaterThanOrEqual(30)
+    expect(ELITE_AFFIX_POOL.map((affix) => affix.label)).toEqual(expect.arrayContaining(['霸体', '疾行', '厚血', '分身', '缩小化', '巨大化']))
+
+    const game = createGame() as any
+    const elite = game.makeEnemy(monster(), 300, ['unshakable', 'swift', 'vital', 'mirror', 'tiny'])
+    expect(elite.elite).toBe(true)
+    expect(elite.resilience).toBeGreaterThanOrEqual(.8)
+    expect(elite.speed).toBeGreaterThan(1)
+    expect(elite.maxHp).toBeGreaterThan(200)
+    expect(elite.splits).toBe(2)
+    expect(elite.scaleMul).toBeLessThan(1)
+  })
+
+  it('gives every boss 90 percent control resilience and enters red rage below 30 percent health', () => {
+    const game = createGame() as any
+    const boss = game.makeEnemy(monster({ id: 'crimson_overlord', name: '赤甲王', kind: 'boss', hp: 300, r: 34 }), 360)
+    expect(boss.resilience).toBe(.9)
+    game.stats.slowChance = 1
+    game.stats.stunChance = 1
+    vi.spyOn(Math, 'random').mockReturnValue(.99)
+    game.damageEnemy(boss, 1, 'rgb(1,2,3)')
+    expect(boss.slow).toBeLessThanOrEqual(9)
+    expect(boss.stun).toBeLessThanOrEqual(4)
+
+    boss.hp = boss.maxHp * .29
+    boss.x = 900
+    game.enemies = [boss]
+    game.updateEnemy(boss)
+    expect(game.snapshot()).toMatchObject({ bossRaging: true, bossName: '赤甲王' })
+    vi.restoreAllMocks()
+  })
+
+  it('assigns teleporting, irregular and ranged movement to different monster families', () => {
+    const game = createGame() as any
+    expect(game.makeEnemy(monster({ id: 'shadow_runner' })).behavior).toBe('teleport')
+    expect(game.makeEnemy(monster({ id: 'venom_crawler' })).behavior).toBe('erratic')
+    expect(game.makeEnemy(monster({ id: 'storm_scout' })).behavior).toBe('ranged')
+  })
+
+  it('lets hostile and hero projectiles cancel each other', () => {
+    const game = createGame() as any
+    game.bolts = [{ x: 500, y: 300, vx: 0, vy: 0, baseVx: 0, baseVy: 0, r: 8, dmg: 10, pierce: 0, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 0, age: 0, phase: 0, hitIds: new Set() }]
+    game.enemyBolts = [{ x: 500, y: 300, vx: 0, vy: 0, r: 7, dmg: 5, age: 0, color: 'rgb(200,40,40)', ownerUid: 7 }]
+    game.updateEnemyBolts()
+    expect(game.bolts).toHaveLength(0)
+    expect(game.enemyBolts).toHaveLength(0)
+  })
+
+  it('replaces the old one-shot shockwave with a staged sword formation', () => {
+    const game = createGame() as any
+    game.castUltimate()
+    expect(game.ultimateSwords.length).toBeGreaterThanOrEqual(40)
+    expect(game.ultimateSwords.some((sword: { delay: number }) => sword.delay > 0)).toBe(true)
   })
 })
