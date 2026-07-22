@@ -68,6 +68,8 @@ export interface GameSnapshot {
   choices: SkillChoiceView[]; score: number; kills: number; crystalHp: number; crystalMax: number; ultFrac: number
   status: Status; seconds: number; barrierHp: number; barrierMax: number; barrierActive: boolean; wingmen: number; partnerNames: string[]; bossAlive: number
   bossRaging: boolean; bossName: string; bossHpFrac: number; eliteAlive: number
+  attackFormName: string; attackFormLevel: number; attackFormNext: string
+  ultimateFormName: string; ultimateFormLevel: number; ultimateFormNext: string; nextMilestoneIn: number
 }
 export interface GameCallbacks { onState: (snapshot: GameSnapshot) => void }
 export interface GameOptions { config: GameConfig; hero: HeroDef; audio: GameAudio | null }
@@ -85,7 +87,14 @@ interface Bolt {
   chain: number; splash: number; knockback: number; kind: BoltKind; form: number; age: number; phase: number; hitIds: Set<number>
 }
 interface EnemyBolt { x: number; y: number; vx: number; vy: number; r: number; dmg: number; age: number; color: string; ownerUid: number }
-interface UltimateSword { x: number; y: number; vx: number; vy: number; angle: number; age: number; delay: number; targetUid: number; dmg: number; color: string }
+interface UltimateSword {
+  x: number; y: number; vx: number; vy: number; angle: number; age: number; delay: number; targetUid: number; dmg: number; color: string
+  speed: number; size: number; pierce: number; splash: number; chain: number; freeze: number; hitIds: Set<number>
+}
+interface UltimateProfile {
+  count: number; damageMul: number; speed: number; size: number; delayStep: number
+  pierce: number; splash: number; chain: number; freeze: number; entry: 'surround' | 'rain' | 'sides'
+}
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string }
 interface Ring { x: number; y: number; r: number; max: number; life: number; color: string }
 interface Trace { points: Array<{ x: number; y: number }>; life: number; max: number; width: number; color: string }
@@ -150,11 +159,13 @@ export class WangRongGame {
   private wingmen: Wingman[] = []
   private level = 1
   private xp = 0
-  private nextXp = 58
+  private nextXp = 95
   private upgradeCount = 0
   private choices: SkillDef[] = []
   private acquired = new Set<string>()
   private affinity = new Map<SkillTrack, number>()
+  private attackFormLevels = new Map<number, number>()
+  private ultimateFormLevels = new Map<number, number>()
   private firing = false
   private aimX = WIDTH * 0.66
   private aimY = HEIGHT / 2
@@ -211,21 +222,28 @@ export class WangRongGame {
     this.status = 'playing'; this.stagePhase = 'break'; this.stageIndex = 0; this.stage = this.config.stages[0]; this.stageTimer = 8
     this.minionsLeft = 0; this.spawnTimer = 0; this.bossSpawned = false; this.score = 0; this.kills = 0; this.playFrames = 0; this.tick = 0
     this.enemies = []; this.bolts = []; this.enemyBolts = []; this.ultimateSwords = []; this.particles = []; this.rings = []; this.traces = []; this.callouts = []; this.wingmen = []
-    this.level = 1; this.xp = 0; this.nextXp = 58; this.upgradeCount = 0; this.choices = []; this.acquired.clear(); this.affinity.clear()
+    this.level = 1; this.xp = 0; this.upgradeCount = 0; this.choices = []; this.acquired.clear(); this.affinity.clear()
     this.firing = false; this.fireTimer = 0; this.autoTimer = 0; this.ultTimer = 0; this.resetStats(); this.emit()
   }
   snapshot(): GameSnapshot {
     const bosses = this.enemies.filter((enemy) => enemy.kind === 'boss' && enemy.hp > 0)
     const leadBoss = bosses.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]
+    const attackMode = this.config.attackModes.find((item) => item.id === this.stats.attackForm)
+    const ultimateForm = this.config.ultimateForms.find((item) => item.id === this.stats.ultForm)
+    const attackLevel = this.attackFormLevels.get(this.stats.attackForm) ?? 1
+    const ultimateLevel = this.ultimateFormLevels.get(this.stats.ultForm) ?? 1
     return {
       wave: this.stage.id, stage: this.stage.id, stageName: this.stage.name, stagePhase: this.phaseText(), level: this.level,
-      xp: Math.floor(this.xp), nextXp: this.nextXp, choices: this.choices.map(({ id, track, name, desc }) => ({ id, track, name, desc })),
+      xp: Math.floor(this.xp), nextXp: this.nextXp, choices: this.choices.map((skill) => this.choiceView(skill)),
       score: this.score, kills: this.kills, crystalHp: Math.max(0, Math.ceil(this.crystalHp)), crystalMax: this.crystalMax,
       ultFrac: Math.min(1, 1 - this.ultTimer / this.ultCd()), status: this.status, seconds: Math.floor(this.playFrames / 60),
       barrierHp: Math.max(0, Math.ceil(this.barrierHp)), barrierMax: Math.max(0, Math.ceil(this.barrierMax)),
       barrierActive: this.barrierHp > 0, wingmen: this.wingmen.length, partnerNames: this.wingmen.map((wing) => wing.partner.name), bossAlive: bosses.length,
       bossRaging: bosses.some((enemy) => enemy.raging), bossName: leadBoss?.name ?? '', bossHpFrac: leadBoss ? Math.max(0, leadBoss.hp / leadBoss.maxHp) : 0,
       eliteAlive: this.enemies.filter((enemy) => enemy.elite && enemy.hp > 0).length,
+      attackFormName: attackMode?.name ?? `形态 ${this.stats.attackForm}`, attackFormLevel: attackLevel, attackFormNext: this.attackUpgradeText(this.stats.attackForm, attackLevel + 1),
+      ultimateFormName: ultimateForm?.shortName ?? ultimateForm?.name ?? `剑阵 ${this.stats.ultForm}`, ultimateFormLevel: ultimateLevel,
+      ultimateFormNext: this.ultimateUpgradeText(this.stats.ultForm, ultimateLevel + 1), nextMilestoneIn: 3 - this.level % 3 || 3,
     }
   }
   castUltimate(): void { this.castUlt() }
@@ -255,6 +273,9 @@ export class WangRongGame {
     for (const [key, value] of Object.entries(this.hero.baseStats)) if (key in this.stats && Number.isFinite(value)) (this.stats as any)[key] = value
     this.crystalMax = 140 + Number(this.hero.baseStats.crystalBonus ?? 0)
     this.crystalHp = this.crystalMax
+    this.attackFormLevels.clear(); this.ultimateFormLevels.clear()
+    this.attackFormLevels.set(this.stats.attackForm, 1); this.ultimateFormLevels.set(this.stats.ultForm, 1)
+    this.nextXp = this.xpRequirement(this.level)
     this.barrierUnlocked = false; this.barrierHp = 0; this.barrierMax = 0; this.barrierTimer = 0; this.barrierDuration = 900
     this.barrierCooldown = 0; this.barrierCooldownBase = 540; this.barrierThorns = 4; this.barrierRegen = 0; this.barrierSlow = 0
   }
@@ -409,18 +430,40 @@ export class WangRongGame {
 
   private gainXp(amount: number): void { this.xp += amount * this.stats.xpGain; if (this.status === 'playing' && this.xp >= this.nextXp) this.levelUp() }
   private levelUp(): void {
-    this.xp -= this.nextXp; this.level++; this.upgradeCount++; this.nextXp = Math.max(58, Math.round((58 + this.level * 22) * this.stats.nextXpMul))
+    this.xp -= this.nextXp; this.level++; this.upgradeCount++; this.nextXp = this.xpRequirement(this.level)
     this.choices = this.rollChoices(); this.status = 'choosing'; this.firing = false; this.audio?.play('level_up'); this.emit()
+  }
+  private xpRequirement(level: number): number {
+    return Math.max(95, Math.round((68 + level * 24 + level * level * 3) * this.stats.nextXpMul))
   }
   private rollChoices(): SkillDef[] {
     let pool = this.config.skills.filter((skill) => !this.acquired.has(skill.id))
     if (pool.length < 3) { this.acquired.clear(); pool = this.config.skills.slice() }
-    if (this.upgradeCount > 0 && this.upgradeCount % 5 === 0) {
-      return (['projectile', 'ultimate', 'wingman'] as SkillTrack[]).map((track) => this.pickWeighted(pool.filter((skill) => skill.track === track)))
+    if (this.level > 1 && this.level % 3 === 0) {
+      return [this.pickMilestoneChoice('projectile'), this.pickMilestoneChoice('ultimate'), this.pickMilestoneChoice('wingman')]
     }
     const result: SkillDef[] = []
     while (result.length < 3 && pool.length) { const picked = this.pickWeighted(pool); result.push(picked); pool = pool.filter((skill) => skill.id !== picked.id) }
     return result
+  }
+  private pickMilestoneChoice(track: 'projectile' | 'ultimate' | 'wingman'): SkillDef {
+    const trackPool = this.config.skills.filter((skill) => skill.track === track)
+    if (track === 'wingman') {
+      const recruits = trackPool.filter((skill) => skill.effects.some((effect) => effect.key === 'addWingman'))
+      return this.pickWeighted(recruits.length ? recruits : trackPool)
+    }
+    const key: SkillEffectKey = track === 'projectile' ? 'attackForm' : 'ultForm'
+    const levels = track === 'projectile' ? this.attackFormLevels : this.ultimateFormLevels
+    const current = track === 'projectile' ? this.stats.attackForm : this.stats.ultForm
+    const forms = trackPool.filter((skill) => skill.effects.some((effect) => effect.key === key))
+    const milestone = Math.floor(this.level / 3)
+    const wantsUpgrade = milestone % 2 === 0
+    const preferred = forms.filter((skill) => {
+      const form = skill.effects.find((effect) => effect.key === key)?.value ?? -1
+      return wantsUpgrade ? form === current : !levels.has(form)
+    })
+    const fallback = forms.filter((skill) => skill.effects.some((effect) => effect.key === key && effect.value === current))
+    return this.pickWeighted(preferred.length ? preferred : fallback.length ? fallback : forms.length ? forms : trackPool)
   }
   private pickWeighted(pool: SkillDef[]): SkillDef {
     const fallback = pool[0] ?? this.config.skills[0]
@@ -432,8 +475,8 @@ export class WangRongGame {
 
   private applyEffect(key: SkillEffectKey, value: number): void {
     switch (key) {
-      case 'attackForm': this.stats.attackForm = Math.max(0, Math.min(9, value)); break
-      case 'ultForm': this.stats.ultForm = Math.max(0, Math.min(7, value)); break
+      case 'attackForm': this.equipAttackForm(Math.max(0, Math.min(9, value))); break
+      case 'ultForm': this.equipUltimateForm(Math.max(0, Math.min(7, value))); break
       case 'boltDamage': this.stats.boltDamage = Math.max(1, this.stats.boltDamage + value); break
       case 'fireRate': this.stats.fireCdMul = Math.max(0.28, this.stats.fireCdMul * (1 - value)); break
       case 'boltPierce': this.stats.boltPierce += value; break
@@ -482,6 +525,102 @@ export class WangRongGame {
       case 'bossArmorBreak': this.stats.bossArmorBreak += value; break
       case 'execute': this.stats.execute += value; break
     }
+  }
+  private equipAttackForm(form: number): void {
+    const previousLevel = this.attackFormLevels.get(form) ?? 0
+    const level = previousLevel + 1
+    this.stats.attackForm = form; this.attackFormLevels.set(form, level)
+    if (previousLevel === 0) this.grantAttackLegacy(form)
+    else this.grantAttackUpgrade(form, level)
+    this.pushCallout(`${this.config.attackModes.find((item) => item.id === form)?.name ?? '攻击形态'} Lv.${level}`, this.attackColor())
+  }
+  private grantAttackLegacy(form: number): void {
+    switch (form) {
+      case 0: this.stats.boltPierce += 1; break
+      case 1: this.stats.boltDamage += .7; this.stats.boltSpeedMul += .08; break
+      case 2: this.stats.critChance = Math.min(.75, this.stats.critChance + .03); break
+      case 3: this.stats.multishot = Math.min(9, this.stats.multishot + 1); break
+      case 4: this.stats.projectileScale = Math.min(2.6, this.stats.projectileScale + .12); break
+      case 5: this.stats.chain += 1; break
+      case 6: this.stats.splash += 20; break
+      case 7: this.stats.slowChance = Math.min(.65, this.stats.slowChance + .05); break
+      case 8: this.stats.fireCdMul = Math.max(.28, this.stats.fireCdMul * .94); break
+      case 9: this.stats.critDamage += .12; break
+    }
+  }
+  private grantAttackUpgrade(form: number, level: number): void {
+    switch (form) {
+      case 0: level % 2 ? this.stats.boltPierce++ : this.stats.projectileScale = Math.min(2.6, this.stats.projectileScale + .18); break
+      case 1: this.stats.boltDamage += 1.1; this.stats.boltSpeedMul += .08; break
+      case 2: this.stats.projectileScale = Math.min(2.6, this.stats.projectileScale + .16); this.stats.critChance = Math.min(.75, this.stats.critChance + .025); break
+      case 3: this.stats.multishot = Math.min(9, this.stats.multishot + 1); this.stats.boltDamage += .35; break
+      case 4: this.stats.projectileScale = Math.min(2.6, this.stats.projectileScale + .2); if (level % 2 === 0) this.stats.multishot = Math.min(9, this.stats.multishot + 1); break
+      case 5: this.stats.chain += 1; this.stats.boltDamage += .55; break
+      case 6: this.stats.splash += 24; this.stats.projectileScale = Math.min(2.6, this.stats.projectileScale + .14); break
+      case 7: this.stats.slowChance = Math.min(.65, this.stats.slowChance + .04); this.stats.multishot = Math.min(9, this.stats.multishot + 1); break
+      case 8: this.stats.projectileScale = Math.min(2.6, this.stats.projectileScale + .18); this.stats.fireCdMul = Math.max(.28, this.stats.fireCdMul * .95); break
+      case 9: this.stats.multishot = Math.min(9, this.stats.multishot + 1); this.stats.critDamage += .1; break
+    }
+  }
+  private equipUltimateForm(form: number): void {
+    const previousLevel = this.ultimateFormLevels.get(form) ?? 0
+    const level = previousLevel + 1
+    this.stats.ultForm = form; this.ultimateFormLevels.set(form, level)
+    if (previousLevel === 0) this.grantUltimateLegacy(form)
+    else this.grantUltimateUpgrade(form, level)
+    const def = this.config.ultimateForms.find((item) => item.id === form)
+    this.pushCallout(`${def?.shortName ?? def?.name ?? '剑阵'} Lv.${level}`, def?.color ?? PAL.gold)
+  }
+  private grantUltimateLegacy(form: number): void {
+    switch (form) {
+      case 0: this.stats.ultDamage += 2; break
+      case 1: this.stats.ultRadius += 14; break
+      case 2: this.stats.ultKnockback += 8; break
+      case 3: this.stats.ultCdMul = Math.max(.35, this.stats.ultCdMul * .96); break
+      case 4: this.stats.ultFreeze = Math.max(this.stats.ultFreeze, 8); break
+      case 5: this.stats.ultDamage += 1.5; break
+      case 6: this.stats.ultRadius += 18; break
+      case 7: this.stats.ultExecute += .02; break
+    }
+  }
+  private grantUltimateUpgrade(form: number, level: number): void {
+    switch (form) {
+      case 0: this.stats.ultDamage += 2.4; break
+      case 1: this.stats.ultRadius += 18; break
+      case 2: this.stats.ultKnockback += 10; break
+      case 3: this.stats.ultCdMul = Math.max(.35, this.stats.ultCdMul * .94); break
+      case 4: this.stats.ultFreeze += 3 + level; break
+      case 5: this.stats.ultDamage += 2; break
+      case 6: this.stats.ultRadius += 22; break
+      case 7: this.stats.ultExecute = Math.min(.22, this.stats.ultExecute + .015); break
+    }
+  }
+  private attackUpgradeText(form: number, level: number): string {
+    return ([
+      level % 2 ? '贯穿 +1' : '弹体增粗', '追踪伤害与弹速', '剑体增粗与暴击', '子弹数量 +1', '摆幅增粗并增弹',
+      '连锁目标 +1', '爆炸范围与弹体', '冰弹数量与减速', '光束增粗并提速', '飞剑数量与暴伤',
+    ][form] ?? '形态威力提升') + `（Lv.${level}）`
+  }
+  private ultimateUpgradeText(form: number, level: number): string {
+    return ([
+      '均衡剑阵增伤增量', '天幕剑雨数量增加', '巨剑增粗并贯穿', '追魂剑提速追踪', '寒狱剑延长冻结',
+      '雷剑增加连锁', '爆剑扩大范围', '斩王剑提高处决',
+    ][form] ?? '剑阵强化') + `（Lv.${level}）`
+  }
+  private choiceView(skill: SkillDef): SkillChoiceView {
+    const attack = skill.effects.find((effect) => effect.key === 'attackForm')
+    if (attack) {
+      const known = this.attackFormLevels.get(attack.value) ?? 0
+      const action = known ? (attack.value === this.stats.attackForm ? '强化当前形态' : '切换并强化已解锁形态') : '解锁形态，永久保留传承加成'
+      return { id: skill.id, track: skill.track, name: skill.name, desc: `${action}；${this.attackUpgradeText(attack.value, Math.max(2, known + 1))}` }
+    }
+    const ultimate = skill.effects.find((effect) => effect.key === 'ultForm')
+    if (ultimate) {
+      const known = this.ultimateFormLevels.get(ultimate.value) ?? 0
+      const action = known ? (ultimate.value === this.stats.ultForm ? '强化当前大招' : '切换并强化已解锁大招') : '解锁大招，永久保留传承加成'
+      return { id: skill.id, track: skill.track, name: skill.name, desc: `${action}；${this.ultimateUpgradeText(ultimate.value, Math.max(2, known + 1))}` }
+    }
+    return { id: skill.id, track: skill.track, name: skill.name, desc: skill.desc }
   }
   private unlockBarrier(): void {
     if (!this.barrierUnlocked) { this.barrierUnlocked = true; this.barrierMax = Math.max(this.barrierMax, 90); this.barrierHp = this.barrierMax; this.barrierTimer = this.barrierDuration }
@@ -539,19 +678,38 @@ export class WangRongGame {
     const form = this.config.ultimateForms.find((item) => item.id === this.stats.ultForm)
     const color = form?.color ?? PAL.gold
     const targets = this.enemies.filter((enemy) => enemy.hp > 0)
-    const count = Math.min(72, 40 + this.stats.ultForm * 4 + Math.round((this.stats.ultRadius - 215) / 18))
-    for (let index = 0; index < count; index++) {
-      const side = index % 4; const lane = (index + .5) / count
-      const x = side === 0 ? -26 : side === 1 ? WIDTH + 26 : WIDTH * lane
-      const y = side === 2 ? -26 : side === 3 ? HEIGHT + 26 : HEIGHT * lane
+    const level = this.ultimateFormLevels.get(this.stats.ultForm) ?? 1
+    const profile = this.ultimateProfile(this.stats.ultForm, level)
+    for (let index = 0; index < profile.count; index++) {
+      const lane = (index + .5) / profile.count
+      const side = index % 4
+      const x = profile.entry === 'rain' ? WIDTH * lane : profile.entry === 'sides' ? (index % 2 ? WIDTH + 26 : -26) : side === 0 ? -26 : side === 1 ? WIDTH + 26 : WIDTH * lane
+      const y = profile.entry === 'rain' ? -34 - (index % 5) * 12 : profile.entry === 'sides' ? HEIGHT * lane : side === 2 ? -26 : side === 3 ? HEIGHT + 26 : HEIGHT * lane
       const target = targets[index % Math.max(1, targets.length)]
       const angle = Math.atan2((target?.y ?? this.aimY) - y, (target?.x ?? this.aimX) - x)
       this.ultimateSwords.push({ x, y, vx: Math.cos(angle) * 2, vy: Math.sin(angle) * 2, angle, age: 0,
-        delay: index % 14 + Math.floor(index / 14) * 3, targetUid: target?.uid ?? -1,
-        dmg: Math.max(3, this.stats.ultDamage * (targets.length <= 2 ? .32 : .24)), color })
+        delay: index % 14 + Math.floor(index / 14) * profile.delayStep, targetUid: target?.uid ?? -1,
+        dmg: Math.max(3, this.stats.ultDamage * (targets.length <= 2 ? .32 : .24) * profile.damageMul), color,
+        speed: profile.speed, size: profile.size, pierce: profile.pierce, splash: profile.splash, chain: profile.chain,
+        freeze: profile.freeze, hitIds: new Set() })
     }
-    this.pushCallout(form?.name ? `${form.name} · 万剑归宗` : '万剑归宗', color)
+    this.pushCallout(form?.name ? `${form.name} · Lv.${level}` : `万剑归宗 · Lv.${level}`, color)
     this.burst(HERO.x, HERO.y, color, 36); this.emit()
+  }
+  private ultimateProfile(form: number, level: number): UltimateProfile {
+    const bonus = Math.max(0, level - 1)
+    const profiles: UltimateProfile[] = [
+      { count: 42 + bonus * 4, damageMul: 1 + bonus * .08, speed: 1, size: 1 + bonus * .08, delayStep: 3, pierce: Math.floor(bonus / 2), splash: 0, chain: 0, freeze: 0, entry: 'surround' },
+      { count: 54 + bonus * 6, damageMul: .76 + bonus * .05, speed: 1.08, size: .86 + bonus * .05, delayStep: 1, pierce: 0, splash: 0, chain: 0, freeze: 0, entry: 'rain' },
+      { count: 24 + bonus * 3, damageMul: 1.45 + bonus * .12, speed: .82, size: 1.75 + bonus * .18, delayStep: 4, pierce: 2 + Math.floor(bonus / 2), splash: 0, chain: 0, freeze: 0, entry: 'sides' },
+      { count: 30 + bonus * 4, damageMul: 1.24 + bonus * .09, speed: 1.4 + bonus * .06, size: .9 + bonus * .05, delayStep: 2, pierce: 0, splash: 0, chain: 0, freeze: 0, entry: 'surround' },
+      { count: 38 + bonus * 4, damageMul: .9 + bonus * .06, speed: .94, size: 1.08 + bonus * .07, delayStep: 3, pierce: 0, splash: 0, chain: 0, freeze: 14 + bonus * 4, entry: 'rain' },
+      { count: 34 + bonus * 4, damageMul: 1 + bonus * .08, speed: 1.05, size: 1 + bonus * .06, delayStep: 3, pierce: 0, splash: 0, chain: 2 + Math.floor(bonus / 2), freeze: 0, entry: 'sides' },
+      { count: 28 + bonus * 3, damageMul: 1.28 + bonus * .1, speed: .9, size: 1.35 + bonus * .12, delayStep: 4, pierce: 0, splash: 92 + bonus * 20, chain: 0, freeze: 0, entry: 'surround' },
+      { count: 20 + bonus * 3, damageMul: 2 + bonus * .16, speed: 1.18, size: 1.55 + bonus * .12, delayStep: 5, pierce: 1 + Math.floor(bonus / 2), splash: 42 + bonus * 12, chain: 0, freeze: 0, entry: 'surround' },
+    ]
+    const profile = profiles[form] ?? profiles[0]
+    return { ...profile, count: Math.min(84, profile.count + Math.max(0, Math.round((this.stats.ultRadius - 215) / 22))) }
   }
   private updateUltimateSwords(): void {
     if (!this.ultimateSwords.length) return
@@ -559,19 +717,24 @@ export class WangRongGame {
     for (const sword of this.ultimateSwords) {
       sword.age++
       if (sword.age <= sword.delay) { live.push(sword); continue }
-      const target = this.enemies.find((enemy) => enemy.uid === sword.targetUid && enemy.hp > 0) ?? this.findTarget(sword.x, sword.y, WIDTH * 1.5)
+      const target = this.enemies.find((enemy) => enemy.uid === sword.targetUid && enemy.hp > 0 && !sword.hitIds.has(enemy.uid)) ?? this.findTarget(sword.x, sword.y, WIDTH * 1.5, sword.hitIds)
       const targetX = target?.x ?? this.aimX; const targetY = target?.y ?? this.aimY
-      const angle = Math.atan2(targetY - sword.y, targetX - sword.x); const speed = 13.5 + Math.min(5, (sword.age - sword.delay) * .12)
+      const angle = Math.atan2(targetY - sword.y, targetX - sword.x); const speed = (13.5 + Math.min(5, (sword.age - sword.delay) * .12)) * sword.speed
       sword.vx = sword.vx * .72 + Math.cos(angle) * speed * .28; sword.vy = sword.vy * .72 + Math.sin(angle) * speed * .28
       sword.angle = Math.atan2(sword.vy, sword.vx); sword.x += sword.vx; sword.y += sword.vy
-      if (target && Math.hypot(sword.x - target.x, sword.y - target.y) < target.r + 12) {
+      if (target && !sword.hitIds.has(target.uid) && Math.hypot(sword.x - target.x, sword.y - target.y) < target.r + 12 * sword.size) {
+        sword.hitIds.add(target.uid)
         this.damageEnemy(target, sword.dmg, sword.color, false)
         if (target.hp / target.maxHp <= this.stats.ultExecute) target.hp = 0
-        if (this.stats.ultFreeze > 0) target.stun = Math.max(target.stun, Math.round(this.stats.ultFreeze * (1 - target.resilience)))
+        const freeze = Math.max(this.stats.ultFreeze, sword.freeze)
+        if (freeze > 0) target.stun = Math.max(target.stun, Math.round(freeze * (1 - target.resilience)))
+        if (sword.splash > 0) { this.splash(target, sword.splash, sword.dmg * .58, sword.color); this.rings.push({ x: target.x, y: target.y, r: 0, max: sword.splash, life: 0, color: sword.color }) }
+        if (sword.chain > 0) this.chainFrom(target, sword.chain, sword.dmg * .62, sword.color)
         const force = this.stats.ultKnockback * (1 - target.resilience)
         target.x += Math.cos(sword.angle) * force; target.y += Math.sin(sword.angle) * force
-        this.traces.push({ points: [{ x: sword.x - sword.vx * 2.5, y: sword.y - sword.vy * 2.5 }, { x: sword.x, y: sword.y }], life: 0, max: 8, width: 3, color: sword.color })
-        continue
+        this.traces.push({ points: [{ x: sword.x - sword.vx * 2.5, y: sword.y - sword.vy * 2.5 }, { x: sword.x, y: sword.y }], life: 0, max: 8, width: 3 * sword.size, color: sword.color })
+        if (sword.pierce-- <= 0) continue
+        sword.targetUid = -1
       }
       if (sword.age < 150 && sword.x > -70 && sword.x < WIDTH + 70 && sword.y > -70 && sword.y < HEIGHT + 70) live.push(sword)
     }
@@ -696,7 +859,7 @@ export class WangRongGame {
     })
   }
   private wingPos(wing: Wingman, index: number): { x: number; y: number } { const a = wing.angle + index / Math.max(1, this.wingmen.length) * Math.PI * 2; return { x: HERO.x + Math.cos(a) * (58 + Math.floor(index / 4) * 20), y: HERO.y + Math.sin(a) * (58 + Math.floor(index / 4) * 20) } }
-  private findTarget(x: number, y: number, range: number): Enemy | null { let target: Enemy | null = null; let best = range; for (const enemy of this.enemies) { const d = Math.hypot(enemy.x - x, enemy.y - y); if (enemy.hp > 0 && d < best) { best = d; target = enemy } } return target }
+  private findTarget(x: number, y: number, range: number, excluded?: Set<number>): Enemy | null { let target: Enemy | null = null; let best = range; for (const enemy of this.enemies) { const d = Math.hypot(enemy.x - x, enemy.y - y); if (enemy.hp > 0 && !excluded?.has(enemy.uid) && d < best) { best = d; target = enemy } } return target }
   private damageEnemy(enemy: Enemy, raw: number, color: string, control = true): void {
     if (enemy.phaseCycle && (this.tick + enemy.uid * 17) % 180 > 132) { this.burst(enemy.x, enemy.y, enemy.accent, 2); return }
     const nearbyGuard = this.enemies.reduce((best, ally) => ally !== enemy && ally.hp > 0 && ally.guardAura > 0 && Math.hypot(ally.x - enemy.x, ally.y - enemy.y) < 145 ? Math.max(best, ally.guardAura) : best, 0)
@@ -907,7 +1070,7 @@ export class WangRongGame {
   private drawUltimateSwords(): void {
     const c = this.ctx
     for (const sword of this.ultimateSwords) {
-      const waiting = sword.age <= sword.delay; c.save(); c.translate(sword.x, sword.y); c.rotate(sword.angle); c.globalAlpha = waiting ? .38 + .28 * Math.sin((this.tick + sword.delay) * .2) : 1
+      const waiting = sword.age <= sword.delay; c.save(); c.translate(sword.x, sword.y); c.rotate(sword.angle); c.scale(sword.size, sword.size); c.globalAlpha = waiting ? .38 + .28 * Math.sin((this.tick + sword.delay) * .2) : 1
       c.shadowColor = sword.color; c.shadowBlur = waiting ? 16 : 9; c.strokeStyle = sword.color; c.lineWidth = 3
       c.beginPath(); c.moveTo(-17, 0); c.lineTo(12, 0); c.stroke(); c.strokeStyle = PAL.paper; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-8, 0); c.lineTo(13, 0); c.stroke()
       c.fillStyle = sword.color; c.beginPath(); c.moveTo(18, 0); c.lineTo(10, -4); c.lineTo(10, 4); c.closePath(); c.fill(); c.strokeStyle = PAL.gold; c.lineWidth = 2; c.beginPath(); c.moveTo(-10, -5); c.lineTo(-10, 5); c.stroke(); c.restore()

@@ -300,6 +300,9 @@
   color: var(--text-soft);
 }
 
+.combat-assets .asset-projectile { color: var(--ally); }
+.combat-assets .asset-ultimate { color: var(--gold); }
+
 .combat-assets b {
   color: var(--text);
   font-size: 13px;

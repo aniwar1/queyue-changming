@@ -5,8 +5,19 @@ import type { GameConfig, MonsterDef } from './runtimeConfig'
 
 const config: GameConfig = {
   ...gameConfigFixture,
+  skills: [
+    { id: 'arrow-basic', track: 'projectile', name: '穿云矢', desc: '', effects: [{ key: 'attackForm', value: 0 }] },
+    { id: 'arrow-homing', track: 'projectile', name: '追星矢', desc: '', effects: [{ key: 'attackForm', value: 1 }] },
+    { id: 'arrow-scatter', track: 'projectile', name: '散华矢', desc: '', effects: [{ key: 'attackForm', value: 3 }] },
+    { id: 'ult-basic', track: 'ultimate', name: '归宗剑阵', desc: '', effects: [{ key: 'ultForm', value: 0 }] },
+    { id: 'ult-frost', track: 'ultimate', name: '寒狱剑阵', desc: '', effects: [{ key: 'ultForm', value: 4 }] },
+    { id: 'ult-burst', track: 'ultimate', name: '爆星剑阵', desc: '', effects: [{ key: 'ultForm', value: 6 }] },
+    { id: 'wing-recruit', track: 'wingman', name: '并肩', desc: '', effects: [{ key: 'addWingman', value: 1 }] },
+    { id: 'tempo', track: 'tempo', name: '疾射', desc: '', effects: [{ key: 'fireRate', value: .08 }] },
+  ],
   stages: [{ id: 1, name: '测试关', minionIds: [], bossIds: [], minionCount: 0, spawnEvery: 30, hpScale: 1, speedScale: 1, final: true }],
   attackModes: Array.from({ length: 10 }, (_, id) => ({ id, name: `形态${id}`, description: '', mechanic: '', color: 'rgb(120, 226, 244)', accent: 'rgb(240, 250, 255)', soundCue: id === 8 ? 'laser_fire' : 'wave_fire', visualProfile: {} })),
+  ultimateForms: Array.from({ length: 8 }, (_, id) => ({ id, name: `剑阵${id}`, shortName: `阵${id}`, description: '', color: 'rgb(230,180,90)', accent: 'rgb(250,230,170)' })),
   partners: [
     ...gameConfigFixture.partners,
     { ...gameConfigFixture.partners[0], id: 'moon_archer', name: '苏月弦', role: '射手', attackStyle: 'pierce' },
@@ -24,6 +35,47 @@ function monster(overrides: Partial<MonsterDef> = {}): MonsterDef {
 }
 
 describe('data-driven attack forms', () => {
+  it('raises experience requirements and opens fixed three-track milestones every third level', () => {
+    const game = createGame() as any
+    expect(game.snapshot().nextXp).toBeGreaterThan(58)
+    const firstRequirement = game.snapshot().nextXp
+    game.level = 2
+    game.xp = game.nextXp
+    game.levelUp()
+    expect(game.snapshot().nextXp).toBeGreaterThan(firstRequirement)
+    expect(game.snapshot().choices.map((choice: { track: string }) => choice.track)).toEqual(['projectile', 'ultimate', 'wingman'])
+    expect(game.snapshot().choices[0].desc).toContain('永久保留传承加成')
+  })
+
+  it('keeps inherited bonuses when switching forms and upgrades repeated forms along their own path', () => {
+    const game = createGame() as any
+    const baseDamage = game.stats.boltDamage
+    game.applyEffect('attackForm', 1)
+    expect(game.stats.boltDamage).toBeGreaterThan(baseDamage)
+    const inheritedDamage = game.stats.boltDamage
+    game.applyEffect('attackForm', 3)
+    const firstScatterCount = game.stats.multishot
+    expect(game.stats.boltDamage).toBe(inheritedDamage)
+    game.applyEffect('attackForm', 3)
+    expect(game.stats.multishot).toBe(firstScatterCount + 1)
+    expect(game.snapshot()).toMatchObject({ attackFormName: '形态3', attackFormLevel: 2 })
+  })
+
+  it('gives ultimate forms distinct mechanics and improves their profile by form level', () => {
+    const game = createGame() as any
+    const giant = game.ultimateProfile(2, 1)
+    const frost = game.ultimateProfile(4, 1)
+    const thunder = game.ultimateProfile(5, 1)
+    const burst = game.ultimateProfile(6, 1)
+    expect(giant.pierce).toBeGreaterThan(0)
+    expect(giant.size).toBeGreaterThan(1.5)
+    expect(frost.freeze).toBeGreaterThan(0)
+    expect(thunder.chain).toBeGreaterThan(0)
+    expect(burst.splash).toBeGreaterThan(0)
+    expect(game.ultimateProfile(6, 3).splash).toBeGreaterThan(burst.splash)
+    expect(game.ultimateProfile(1, 3).count).toBeGreaterThan(game.ultimateProfile(1, 1).count)
+  })
+
   it('creates distinct runtime behavior for every attack form', () => {
     const game = createGame() as any
     for (let form = 0; form <= 9; form++) {

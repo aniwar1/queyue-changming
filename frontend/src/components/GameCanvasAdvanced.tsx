@@ -71,8 +71,10 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
         </div>
         <div className="combat-assets">
           <span><b>{snap?.kills ?? 0}</b> 击杀</span>
-          <span title={partnerNames.join('、')}>{partnerNames[0] ? `${partnerNames[0]}${partnerNames.length > 1 ? ` 等${partnerNames.length}人` : ''}` : '尚未结识伙伴'}</span>
-          <span>{snap?.barrierMax ? `${snap.barrierHp}/${snap.barrierMax} 护盾` : '未解锁护盾'}</span>
+          <span className="asset-projectile">弹道 · {snap?.attackFormName ?? '初式'} Lv.{snap?.attackFormLevel ?? 1}</span>
+          <span className="asset-ultimate">剑阵 · {snap?.ultimateFormName ?? '归宗'} Lv.{snap?.ultimateFormLevel ?? 1}</span>
+          <span title={partnerNames.join('、')}>伙伴 · {partnerNames[0] ? `${partnerNames[0]}${partnerNames.length > 1 ? ` 等${partnerNames.length}人` : ''}` : '待结识'}</span>
+          <span>距三轨专精 {snap?.nextMilestoneIn ?? 2} 级</span>
         </div>
         <div className={`boss-state ${bossPresent ? 'is-present' : ''} ${snap?.bossRaging ? 'is-raging' : ''}`} aria-live="polite">
           <span className="boss-icon" aria-hidden="true">{snap?.bossRaging ? <Flame size={20} /> : <Crown size={20} />}</span>
@@ -81,7 +83,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
         </div>
         <button className={`ult ult-button ${ultReady ? 'ult-ready' : ''}`} onClick={() => gameRef.current?.castUltimate()} disabled={!ultReady} title="释放大招">
           <span className="ult-key">{ultReady ? 'R' : Math.ceil((1 - (snap?.ultFrac ?? 0)) * 8)}</span>
-          <span className="ult-copy"><small>万剑归宗</small><b>{ultReady ? '可释放' : '剑阵蓄势'}</b></span>
+          <span className="ult-copy"><small>{snap?.ultimateFormName ?? '万剑归宗'} Lv.{snap?.ultimateFormLevel ?? 1}</small><b>{ultReady ? '可释放' : '剑阵蓄势'}</b></span>
         </button>
       </header>
 
@@ -90,9 +92,9 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
         {snap?.status === 'choosing' && (
           <div className="veil">
             <div className="panel skill-panel">
-              <p className="panel-kicker">等级提升</p>
-              <h2>选择升级</h2>
-              <p className="sub">选一个，立即生效。描述中的伤害、暴击率、减速和攻速均为实际数值。</p>
+              <p className="panel-kicker">{snap.level % 3 === 0 ? `第 ${snap.level} 级 · 三轨专精` : '等级提升'}</p>
+              <h2>{snap.level % 3 === 0 ? '形态突破' : '选择升级'}</h2>
+              <p className="sub">{snap.level % 3 === 0 ? '固定出现子弹、大招、伙伴三条路线。首次解锁留下永久传承，再次选择则沿该形态继续升级。' : '选一个，立即生效。每 3 级会进入一次三轨专精。'}</p>
               <div className="skill-options">
                 {snap.choices.map((choice) => (
                   <button key={choice.id} className={`skill-card skill-${choice.track}`} onClick={() => gameRef.current?.selectSkill(choice.id)}>
@@ -117,7 +119,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
         )}
       </div>
       <footer className="combat-hints" aria-label="操作提示">
-        <span><kbd>按住</kbd> 连续攻击</span><span><kbd>R / 空格</kbd> 释放大招</span><span><kbd>升级</kbd> 三选一</span>
+        <span><kbd>按住</kbd> 连续攻击</span><span><kbd>R / 空格</kbd> 释放大招</span><span><kbd>每 3 级</kbd> 三轨专精</span>
       </footer>
     </section>
   )
