@@ -25,6 +25,10 @@ const snapshot = {
   barrierHp: 0,
   barrierMax: 0,
   bossAlive: 0,
+  bossRaging: false,
+  bossName: '',
+  bossHpFrac: 0,
+  eliteAlive: 0,
 }
 
 const start = vi.fn()
@@ -50,7 +54,7 @@ describe('GameCanvasAdvanced boot flow', () => {
     start.mockClear()
     destroy.mockClear()
     MockWangRongGame.mockClear()
-    Object.assign(snapshot, { status: 'playing', choices: [] })
+    Object.assign(snapshot, { status: 'playing', choices: [], bossAlive: 0, bossRaging: false, bossName: '', bossHpFrac: 0, eliteAlive: 0 })
   })
 
   it('confirms that the battlefield is ready after the engine starts', async () => {
@@ -86,6 +90,13 @@ describe('GameCanvasAdvanced boot flow', () => {
 
     render(<GameCanvasAdvanced {...props} />)
     expect(await screen.findByText('伙伴')).toBeInTheDocument()
+  })
+
+  it('changes the boss indicator when health crosses into red rage', async () => {
+    Object.assign(snapshot, { bossAlive: 1, bossRaging: true, bossName: '赤甲王', bossHpFrac: .29 })
+    render(<GameCanvasAdvanced {...props} />)
+    expect(await screen.findByText('红怒形态')).toBeInTheDocument()
+    expect(screen.getByText('赤甲王')).toBeInTheDocument()
   })
 
   it('ends a run without asking the player to join a score ledger', async () => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Crown, Flame } from 'lucide-react'
 import { WangRongGame, type GameSnapshot } from '../game/enginePhaser'
 import type { GameAudio } from '../game/audio'
 import type { GameConfig, HeroDef } from '../game/runtimeConfig'
@@ -44,6 +45,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
   const ultReady = (snap?.ultFrac ?? 0) >= 1 && snap?.status === 'playing'
   const endState = snap?.status === 'gameover' || snap?.status === 'victory'
   const partnerNames = snap?.partnerNames ?? []
+  const bossPresent = (snap?.bossAlive ?? 0) > 0
 
   return (
     <section className="combat-console">
@@ -72,9 +74,14 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
           <span title={partnerNames.join('、')}>{partnerNames[0] ? `${partnerNames[0]}${partnerNames.length > 1 ? ` 等${partnerNames.length}人` : ''}` : '尚未结识伙伴'}</span>
           <span>{snap?.barrierMax ? `${snap.barrierHp}/${snap.barrierMax} 护盾` : '未解锁护盾'}</span>
         </div>
+        <div className={`boss-state ${bossPresent ? 'is-present' : ''} ${snap?.bossRaging ? 'is-raging' : ''}`} aria-live="polite">
+          <span className="boss-icon" aria-hidden="true">{snap?.bossRaging ? <Flame size={20} /> : <Crown size={20} />}</span>
+          <span><small>{bossPresent ? (snap?.bossRaging ? '红怒形态' : '首领来袭') : `${snap?.eliteAlive ?? 0} 精英在场`}</small><b>{bossPresent ? snap?.bossName : '精英警戒'}</b></span>
+          {bossPresent && <i><em style={{ width: `${Math.max(0, Math.min(1, snap?.bossHpFrac ?? 0)) * 100}%` }} /></i>}
+        </div>
         <button className={`ult ult-button ${ultReady ? 'ult-ready' : ''}`} onClick={() => gameRef.current?.castUltimate()} disabled={!ultReady} title="释放大招">
           <span className="ult-key">{ultReady ? 'R' : Math.ceil((1 - (snap?.ultFrac ?? 0)) * 8)}</span>
-          <span className="ult-copy"><small>大招</small><b>{ultReady ? '可释放' : '冷却中'}</b></span>
+          <span className="ult-copy"><small>万剑归宗</small><b>{ultReady ? '可释放' : '剑阵蓄势'}</b></span>
         </button>
       </header>
 

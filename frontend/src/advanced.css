@@ -22,9 +22,8 @@
   right: 330px;
   left: 12px;
   border-color: oklch(0.55 0.06 74 / .7);
-  background: oklch(0.16 0.024 165 / .9);
+  background: oklch(0.16 0.024 165 / .97);
   box-shadow: 0 10px 32px oklch(0.06 0.01 165 / .55), inset 0 0 0 2px oklch(0.24 0.03 76 / .75);
-  backdrop-filter: blur(12px);
 }
 
 .screen-play .combat-viewport {
@@ -49,13 +48,12 @@
   min-height: 32px;
   padding: 6px 12px;
   border-color: oklch(0.5 0.05 74 / .65);
-  background: oklch(0.15 0.02 165 / .82);
-  backdrop-filter: blur(10px);
+  background: oklch(0.15 0.02 165 / .94);
 }
 
 .combat-strip {
   display: grid;
-  grid-template-columns: minmax(96px, 0.65fr) minmax(104px, 0.7fr) minmax(148px, 1fr) minmax(148px, 1fr) minmax(144px, 0.9fr) auto;
+  grid-template-columns: minmax(92px, 0.62fr) minmax(100px, 0.68fr) minmax(138px, 1fr) minmax(138px, 1fr) minmax(130px, 0.86fr) minmax(122px, .8fr) auto;
   gap: 9px;
   align-items: stretch;
   padding: 10px;
@@ -69,11 +67,95 @@
 .combat-score,
 .combat-meter,
 .combat-assets,
+.boss-state,
 .ult {
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: 2px;
   background: var(--bg-raised);
+}
+
+.boss-state {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: 3px 7px;
+  align-items: center;
+  padding: 7px 9px;
+  color: var(--text-faint);
+}
+
+.boss-icon {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  grid-row: 1 / -1;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--gold);
+  background: var(--surface-2);
+  transition: transform 180ms var(--ease), color 180ms var(--ease), background-color 180ms var(--ease);
+}
+
+.boss-state > span:nth-child(2) {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.boss-state small {
+  color: var(--text-faint);
+  font-size: 8px;
+}
+
+.boss-state b {
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.boss-state > i {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--surface-3);
+}
+
+.boss-state > i > em {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  transition: width 180ms var(--ease), background-color 180ms var(--ease);
+}
+
+.boss-state.is-raging {
+  border-color: oklch(0.62 0.22 28 / .85);
+  background: oklch(0.25 0.085 26);
+}
+
+.boss-state.is-raging .boss-icon {
+  color: oklch(0.84 0.15 72);
+  background: oklch(0.45 0.19 28);
+  transform: scale(1.08);
+  animation: rage-pulse 480ms var(--ease) infinite alternate;
+}
+
+.boss-state.is-raging b,
+.boss-state.is-raging small {
+  color: oklch(0.9 0.055 68);
+}
+
+.boss-state.is-raging > i > em {
+  background: oklch(0.66 0.23 29);
+}
+
+@keyframes rage-pulse {
+  from { opacity: .68; transform: scale(.94); }
+  to { opacity: 1; transform: scale(1.08); }
 }
 
 .boot-status {
@@ -376,6 +458,10 @@ kbd {
   }
 
   .combat-assets {
+    display: none;
+  }
+
+  .boss-state {
     display: none;
   }
 }
