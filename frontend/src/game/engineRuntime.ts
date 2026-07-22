@@ -103,7 +103,7 @@ interface Wingman { angle: number; cd: number; partner: PartnerDef }
 
 const PAL = {
   floor1: 'rgb(17, 30, 29)', floor2: 'rgb(9, 19, 19)', lane: 'rgb(28, 45, 40)', edge: 'rgb(119, 99, 59)',
-  grid: 'rgba(202, 178, 110, 0.09)', river: 'rgba(70, 126, 116, 0.16)', portal: 'rgb(177, 58, 47)',
+  grid: 'rgba(202, 178, 110, 0.09)', portal: 'rgb(177, 58, 47)',
   gold: 'rgb(222, 181, 91)', paper: 'rgb(247, 230, 183)', ink: 'rgb(13, 25, 24)', white: 'rgb(239, 230, 205)',
   jade: 'rgb(89, 188, 170)', wing: 'rgb(112, 194, 150)', danger: 'rgb(190, 72, 57)', hp: 'rgb(113, 181, 111)',
   rage: 'rgb(245, 45, 48)', rageCore: 'rgb(255, 173, 72)', hostileBolt: 'rgb(241, 89, 61)', elite: 'rgb(239, 198, 90)',
@@ -818,9 +818,10 @@ export class WangRongGame {
     for (const bolt of this.bolts) {
       bolt.age++
       if (bolt.form === 1 || bolt.form === 9) this.steerBolt(bolt, bolt.form === 9 ? 0.2 : 0.12)
-      if (bolt.form === 2 && bolt.age === 32) { const a = Math.atan2(HERO.y - bolt.y, HERO.x - bolt.x); const speed = Math.hypot(bolt.vx, bolt.vy); bolt.vx = Math.cos(a) * speed; bolt.vy = Math.sin(a) * speed; bolt.hitIds.clear() }
+      if (bolt.form === 2 && bolt.vx > 0 && bolt.x >= WIDTH - 90) { const a = Math.atan2(HERO.y - bolt.y, HERO.x - bolt.x); const speed = Math.hypot(bolt.vx, bolt.vy); bolt.vx = Math.cos(a) * speed; bolt.vy = Math.sin(a) * speed; bolt.hitIds.clear() }
       if (bolt.form === 4) { const wave = Math.sin(bolt.age * 0.36 + bolt.phase * Math.PI) * 2.8; const len = Math.hypot(bolt.baseVx, bolt.baseVy) || 1; bolt.x += bolt.vx + (-bolt.baseVy / len) * wave; bolt.y += bolt.vy + (bolt.baseVx / len) * wave } else { bolt.x += bolt.vx; bolt.y += bolt.vy }
-      if (bolt.age > 96 || bolt.x < -60 || bolt.x > WIDTH + 60 || bolt.y < -60 || bolt.y > HEIGHT + 60) continue
+      const maxAge = bolt.form === 2 ? 180 : 96
+      if (bolt.age > maxAge || bolt.x < -60 || bolt.x > WIDTH + 60 || bolt.y < -60 || bolt.y > HEIGHT + 60) continue
       let consumed = false
       for (const enemy of this.enemies) {
         if (enemy.hp <= 0 || bolt.hitIds.has(enemy.uid) || Math.hypot(bolt.x - enemy.x, bolt.y - enemy.y) >= bolt.r + enemy.r) continue
@@ -946,7 +947,7 @@ export class WangRongGame {
     const c = this.ctx; const gradient = c.createLinearGradient(0, 0, WIDTH, HEIGHT); gradient.addColorStop(0, PAL.floor1); gradient.addColorStop(1, PAL.floor2); c.fillStyle = gradient; c.fillRect(0, 0, WIDTH, HEIGHT)
     c.fillStyle = PAL.lane; c.fillRect(0, 0, WIDTH, HEIGHT)
     c.strokeStyle = PAL.grid; c.lineWidth = 1; for (let x = 0; x <= WIDTH; x += 80) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, HEIGHT); c.stroke() } for (let y = 0; y <= HEIGHT; y += 80) { c.beginPath(); c.moveTo(0, y); c.lineTo(WIDTH, y); c.stroke() }
-    c.strokeStyle = PAL.river; c.lineWidth = 26; c.beginPath(); c.moveTo(WIDTH * 0.64, 0); c.lineTo(WIDTH * 0.54, HEIGHT); c.stroke(); c.fillStyle = PAL.portal; c.fillRect(WIDTH - 12, 0, 12, HEIGHT)
+    c.fillStyle = PAL.portal; c.fillRect(WIDTH - 12, 0, 12, HEIGHT)
   }
   private drawBase(): void {
     const c = this.ctx; const pulse = 0.5 + 0.5 * Math.sin(this.tick * 0.08); c.fillStyle = `rgba(89,188,170,${0.15 + pulse * 0.12})`; c.beginPath(); c.arc(BASE.x, BASE.y, BASE.r + 13 + pulse * 4, 0, Math.PI * 2); c.fill()

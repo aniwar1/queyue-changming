@@ -110,7 +110,7 @@ function MissionBrief({ ready, error, onRetry, onPlay }: { ready: boolean; error
         <p className="mission-kicker">卷一 · 却月</p>
         <h2 id="mission-title">却月长明</h2>
         <p className="mission-lead">
-          月门将启。择一人入阵，在六重关隘中换弹道、结同伴，养成独属剑阵。
+          烽火逼近城关，三将皆已披甲。今夜，守住却月阵。
         </p>
         <div className="launch-row">
           {error ? (

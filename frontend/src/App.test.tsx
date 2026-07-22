@@ -17,6 +17,8 @@ describe('App without the score ledger', () => {
 
     expect(await screen.findByRole('button', { name: '择将入阵' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '月下城关前并肩而立的女将、机关师与剑客' })).toBeInTheDocument()
+    expect(screen.getByText('烽火逼近城关，三将皆已披甲。今夜，守住却月阵。')).toBeInTheDocument()
+    expect(screen.queryByText(/换弹道|结同伴/)).not.toBeInTheDocument()
     expect(screen.queryByText('瞄准攻击')).not.toBeInTheDocument()
     expect(screen.queryByText('释放大招')).not.toBeInTheDocument()
     expect(screen.queryByText('选择升级')).not.toBeInTheDocument()

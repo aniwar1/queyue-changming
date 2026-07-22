@@ -130,6 +130,22 @@ describe('data-driven attack forms', () => {
     expect(game.bolts[0].r).toBeCloseTo(6.75)
   })
 
+  it('lets the returning sword cross the middle and turn only at the enemy edge', () => {
+    const game = createGame() as any
+    game.bolts = [{ x: 600, y: 360, vx: 14, vy: 0, baseVx: 14, baseVy: 0, r: 4.5, dmg: 10, pierce: 1, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 2, age: 31, phase: 0, hitIds: new Set() }]
+    game.updateBolts()
+    expect(game.bolts[0]).toMatchObject({ x: 614, vx: 14 })
+
+    game.bolts[0].x = 1190
+    game.updateBolts()
+    expect(game.bolts[0].vx).toBeLessThan(0)
+
+    game.bolts[0].x = 900
+    game.bolts[0].age = 100
+    game.updateBolts()
+    expect(game.bolts).toHaveLength(1)
+  })
+
   it('adds distinct named people as companions', () => {
     const game = createGame() as any
     game.addWingmen(2)
