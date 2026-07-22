@@ -1,9 +1,9 @@
 import { ArrowLeft, Crosshair, Music, Play, Radio, RefreshCw, Sparkles, Swords, Volume2, VolumeX, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import homeHeroesArt from './assets/home-heroes-3d-v1.png'
-import heroPeiLingxiaoArt from './assets/hero-peilingxiao-3d-v2.png'
-import heroShenYaoArt from './assets/hero-shenyao-3d-v2.png'
-import heroWangRongrongArt from './assets/hero-wangrongrong-3d-v2.png'
+import homeHeroesArt from './assets/home-heroes-3d-v1.webp'
+import heroPeiLingxiaoArt from './assets/hero-peilingxiao-3d-v2.webp'
+import heroShenYaoArt from './assets/hero-shenyao-3d-v2.webp'
+import heroWangRongrongArt from './assets/hero-wangrongrong-3d-v2.webp'
 import GameCanvas from './components/GameCanvasAdvanced'
 import { GameAudio } from './game/audio'
 import { fetchGameConfig, type GameConfig, type HeroDef } from './game/runtimeConfig'
@@ -104,7 +104,7 @@ export default function App() {
 function MissionBrief({ ready, error, onRetry, onPlay }: { ready: boolean; error: string; onRetry: () => void; onPlay: () => void }) {
   return (
     <section className="mission-brief" aria-labelledby="mission-title">
-      <img className="mission-art" src={homeHeroesArt} alt="月下城关前并肩而立的女将、机关师与剑客" />
+      <img className="mission-art" src={homeHeroesArt} alt="月下城关前并肩而立的女将、机关师与剑客" decoding="async" draggable={false} />
       <div className="mission-copy">
         <div className="mission-signal"><Radio size={15} aria-hidden="true" />{error ? '阵图未就绪' : ready ? '烽燧已明，可以入阵' : '正在校验阵图'}</div>
         <p className="mission-kicker">卷一 · 却月</p>
@@ -138,7 +138,7 @@ function HeroSelect({ heroes, onSelect }: { heroes: HeroDef[]; onSelect: (hero: 
         {heroes.map((hero) => (
           <article className={`hero-entry hero-${hero.attackKind}`} key={hero.id}>
             <div className={`hero-portrait silhouette-${hero.visualProfile.silhouette}`}>
-              <img className="hero-art" src={HERO_ART[hero.attackKind]} alt={`${hero.name}的3D人物形象`} />
+              <img className="hero-art" src={HERO_ART[hero.attackKind]} alt={`${hero.name}的3D人物形象`} decoding="async" draggable={false} />
               <span className="portrait-shade" aria-hidden="true" />
               <span className="portrait-effect">{hero.attackKind === 'laser' ? <Zap size={36} /> : hero.attackKind === 'sword' ? <Swords size={36} /> : <Sparkles size={36} />}</span>
             </div>

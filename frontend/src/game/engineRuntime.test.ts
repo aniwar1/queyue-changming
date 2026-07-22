@@ -202,6 +202,56 @@ describe('data-driven attack forms', () => {
     expect(game.enemyBolts).toHaveLength(0)
   })
 
+  it('resolves deaths once after updating a projectile batch', () => {
+    const game = createGame() as any
+    game.bolts = Array.from({ length: 80 }, (_, index) => ({ x: 260 + index, y: 120, vx: 0, vy: 0, baseVx: 0, baseVy: 0, r: 4, dmg: 2, pierce: 0, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 0, age: 0, phase: 0, hitIds: new Set() }))
+    const resolveDeaths = vi.spyOn(game, 'resolveDeaths')
+    game.updateBolts()
+    expect(resolveDeaths).toHaveBeenCalledTimes(1)
+  })
+
+  it('checks projectile collisions against nearby spatial candidates', () => {
+    const game = createGame() as any
+    const enemies = Array.from({ length: 70 }, (_, index) => {
+      const enemy = game.makeEnemy(monster(), 40 + index * 9, [])
+      enemy.x = 900 + index
+      return enemy
+    })
+    let enemyIterations = 0
+    Object.defineProperty(enemies, Symbol.iterator, { value: function* () { for (let index = 0; index < this.length; index++) { enemyIterations++; yield this[index] } } })
+    game.enemies = enemies
+    vi.spyOn(game, 'resolveDeaths').mockImplementation(() => {})
+    game.bolts = Array.from({ length: 120 }, (_, index) => ({ x: 180 + index % 8, y: 120 + index % 24, vx: 0, vy: 0, baseVx: 0, baseVy: 0, r: 4, dmg: 2, pierce: 0, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 0, age: 0, phase: 0, hitIds: new Set() }))
+    game.updateBolts()
+    expect(enemyIterations).toBeLessThan(enemies.length * 5)
+  })
+
+  it('indexes hero projectiles before resolving hostile projectile counters', () => {
+    const game = createGame() as any
+    const bolts = Array.from({ length: 160 }, (_, index) => ({ x: 180 + index % 12, y: 90 + index % 40, vx: 0, vy: 0, baseVx: 0, baseVy: 0, r: 4, dmg: 2, pierce: 0, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 0, age: 0, phase: 0, hitIds: new Set() }))
+    const arrayFind = bolts.find.bind(bolts)
+    let findCalls = 0
+    Object.defineProperty(bolts, 'find', { value: (...args: Parameters<typeof bolts.find>) => { findCalls++; return arrayFind(...args) } })
+    game.bolts = bolts
+    game.enemyBolts = Array.from({ length: 100 }, (_, index) => ({ x: 1080, y: 80 + index % 50, vx: 0, vy: 0, r: 5, dmg: 3, age: 0, color: 'rgb(200,40,40)', ownerUid: index }))
+    game.updateEnemyBolts()
+    expect(findCalls).toBe(0)
+  })
+
+  it('avoids the covered arena gradient and batches the static grid stroke', () => {
+    const game = createGame() as any
+    const gradient = { addColorStop: vi.fn() }
+    const ctx = {
+      createLinearGradient: vi.fn(() => gradient), fillRect: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(),
+      fillStyle: '', strokeStyle: '', lineWidth: 1,
+    }
+    game.ctx = ctx
+    game.drawArena()
+    game.drawArena()
+    expect(ctx.createLinearGradient).not.toHaveBeenCalled()
+    expect(ctx.stroke).toHaveBeenCalledTimes(2)
+  })
+
   it('keeps the staged sword formation within its simulation budget without losing damage', () => {
     const game = createGame() as any
     game.stats.ultForm = 1

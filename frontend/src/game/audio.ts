@@ -9,6 +9,7 @@ export class GameAudio {
   private sfxBus: GainNode | null = null
   private cueByEvent = new Map<string, AudioCue>()
   private lastPlayed = new Map<string, number>()
+  private noiseBuffers = new Map<number, AudioBuffer>()
   private musicTimer: number | null = null
   private musicStep = 0
   private listeners = new Set<MusicStateListener>()
@@ -90,6 +91,7 @@ export class GameAudio {
     this.stopMusic()
     void this.ctx?.close()
     this.ctx = null
+    this.noiseBuffers.clear()
   }
 
   private playMusicStep(cue: AudioCue): void {
@@ -145,9 +147,14 @@ export class GameAudio {
   private noise(cue: AudioCue, bus: GainNode): void {
     if (!this.ctx) return
     const duration = Math.max(0.05, Number(cue.synth.decay_ms ?? 180) / 1000)
-    const buffer = this.ctx.createBuffer(1, Math.ceil(this.ctx.sampleRate * duration), this.ctx.sampleRate)
-    const data = buffer.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length)
+    const sampleCount = Math.ceil(this.ctx.sampleRate * duration)
+    let buffer = this.noiseBuffers.get(sampleCount)
+    if (!buffer) {
+      buffer = this.ctx.createBuffer(1, sampleCount, this.ctx.sampleRate)
+      const data = buffer.getChannelData(0)
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length)
+      this.noiseBuffers.set(sampleCount, buffer)
+    }
     const source = this.ctx.createBufferSource()
     const filter = this.ctx.createBiquadFilter()
     const gain = this.ctx.createGain()
