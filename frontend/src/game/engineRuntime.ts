@@ -8,6 +8,10 @@ const BASE = { x: 76, y: 360, r: 22 }
 const LANE_TOP = 0
 const LANE_BOTTOM = HEIGHT
 const BARRIER_X = 126
+const MAX_ULTIMATE_SWORDS = 28
+const MAX_PARTICLES = 360
+const MAX_TRACES = 72
+const MAX_RINGS = 36
 
 export type Status = 'playing' | 'choosing' | 'gameover' | 'victory'
 type StagePhase = 'break' | 'minions' | 'boss' | 'final'
@@ -157,6 +161,11 @@ export class WangRongGame {
   private traces: Trace[] = []
   private callouts: Callout[] = []
   private wingmen: Wingman[] = []
+  private lastHitSoundTick = -1
+  private guardSourceTick = -1
+  private guardSourceLength = -1
+  private guardSourceEnemies: Enemy[] | null = null
+  private guardSources: Enemy[] = []
   private level = 1
   private xp = 0
   private nextXp = 95
@@ -222,6 +231,7 @@ export class WangRongGame {
     this.status = 'playing'; this.stagePhase = 'break'; this.stageIndex = 0; this.stage = this.config.stages[0]; this.stageTimer = 8
     this.minionsLeft = 0; this.spawnTimer = 0; this.bossSpawned = false; this.score = 0; this.kills = 0; this.playFrames = 0; this.tick = 0
     this.enemies = []; this.bolts = []; this.enemyBolts = []; this.ultimateSwords = []; this.particles = []; this.rings = []; this.traces = []; this.callouts = []; this.wingmen = []
+    this.lastHitSoundTick = -1; this.guardSourceTick = -1; this.guardSourceLength = -1; this.guardSourceEnemies = null; this.guardSources = []
     this.level = 1; this.xp = 0; this.upgradeCount = 0; this.choices = []; this.acquired.clear(); this.affinity.clear()
     this.firing = false; this.fireTimer = 0; this.autoTimer = 0; this.ultTimer = 0; this.resetStats(); this.emit()
   }
@@ -661,7 +671,7 @@ export class WangRongGame {
   private fireLaser(angle: number): void {
     const end = { x: HERO.x + Math.cos(angle) * 1200, y: HERO.y + Math.sin(angle) * 1200 }
     const width = (6 + Math.min(4, this.stats.multishot)) * this.stats.projectileScale
-    this.traces.push({ points: [{ x: HERO.x + 18, y: HERO.y }, end], life: 0, max: 9, width, color: this.attackColor() })
+    this.pushTrace({ points: [{ x: HERO.x + 18, y: HERO.y }, end], life: 0, max: 9, width, color: this.attackColor() })
     for (const enemy of this.enemies) if (this.distanceToSegment(enemy.x, enemy.y, HERO.x, HERO.y, end.x, end.y) <= enemy.r + width) this.damageEnemy(enemy, this.stats.boltDamage, this.attackColor())
     const before = this.enemyBolts.length
     this.enemyBolts = this.enemyBolts.filter((bolt) => this.distanceToSegment(bolt.x, bolt.y, HERO.x, HERO.y, end.x, end.y) > bolt.r + width)
@@ -680,8 +690,10 @@ export class WangRongGame {
     const targets = this.enemies.filter((enemy) => enemy.hp > 0)
     const level = this.ultimateFormLevels.get(this.stats.ultForm) ?? 1
     const profile = this.ultimateProfile(this.stats.ultForm, level)
-    for (let index = 0; index < profile.count; index++) {
-      const lane = (index + .5) / profile.count
+    const swordCount = Math.min(MAX_ULTIMATE_SWORDS, profile.count)
+    const damageScale = profile.count / swordCount
+    for (let index = 0; index < swordCount; index++) {
+      const lane = (index + .5) / swordCount
       const side = index % 4
       const x = profile.entry === 'rain' ? WIDTH * lane : profile.entry === 'sides' ? (index % 2 ? WIDTH + 26 : -26) : side === 0 ? -26 : side === 1 ? WIDTH + 26 : WIDTH * lane
       const y = profile.entry === 'rain' ? -34 - (index % 5) * 12 : profile.entry === 'sides' ? HEIGHT * lane : side === 2 ? -26 : side === 3 ? HEIGHT + 26 : HEIGHT * lane
@@ -689,7 +701,7 @@ export class WangRongGame {
       const angle = Math.atan2((target?.y ?? this.aimY) - y, (target?.x ?? this.aimX) - x)
       this.ultimateSwords.push({ x, y, vx: Math.cos(angle) * 2, vy: Math.sin(angle) * 2, angle, age: 0,
         delay: index % 14 + Math.floor(index / 14) * profile.delayStep, targetUid: target?.uid ?? -1,
-        dmg: Math.max(3, this.stats.ultDamage * (targets.length <= 2 ? .32 : .24) * profile.damageMul), color,
+        dmg: Math.max(3, this.stats.ultDamage * (targets.length <= 2 ? .32 : .24) * profile.damageMul) * damageScale, color,
         speed: profile.speed, size: profile.size, pierce: profile.pierce, splash: profile.splash, chain: profile.chain,
         freeze: profile.freeze, hitIds: new Set() })
     }
@@ -714,10 +726,13 @@ export class WangRongGame {
   private updateUltimateSwords(): void {
     if (!this.ultimateSwords.length) return
     const live: UltimateSword[] = []
+    const enemiesByUid = new Map<number, Enemy>()
+    for (const enemy of this.enemies) if (enemy.hp > 0) enemiesByUid.set(enemy.uid, enemy)
     for (const sword of this.ultimateSwords) {
       sword.age++
       if (sword.age <= sword.delay) { live.push(sword); continue }
-      const target = this.enemies.find((enemy) => enemy.uid === sword.targetUid && enemy.hp > 0 && !sword.hitIds.has(enemy.uid)) ?? this.findTarget(sword.x, sword.y, WIDTH * 1.5, sword.hitIds)
+      const indexedTarget = enemiesByUid.get(sword.targetUid)
+      const target = indexedTarget && !sword.hitIds.has(indexedTarget.uid) ? indexedTarget : this.findTarget(sword.x, sword.y, WIDTH * 1.5, sword.hitIds)
       const targetX = target?.x ?? this.aimX; const targetY = target?.y ?? this.aimY
       const angle = Math.atan2(targetY - sword.y, targetX - sword.x); const speed = (13.5 + Math.min(5, (sword.age - sword.delay) * .12)) * sword.speed
       sword.vx = sword.vx * .72 + Math.cos(angle) * speed * .28; sword.vy = sword.vy * .72 + Math.sin(angle) * speed * .28
@@ -728,11 +743,11 @@ export class WangRongGame {
         if (target.hp / target.maxHp <= this.stats.ultExecute) target.hp = 0
         const freeze = Math.max(this.stats.ultFreeze, sword.freeze)
         if (freeze > 0) target.stun = Math.max(target.stun, Math.round(freeze * (1 - target.resilience)))
-        if (sword.splash > 0) { this.splash(target, sword.splash, sword.dmg * .58, sword.color); this.rings.push({ x: target.x, y: target.y, r: 0, max: sword.splash, life: 0, color: sword.color }) }
+        if (sword.splash > 0) { this.splash(target, sword.splash, sword.dmg * .58, sword.color); this.pushRing({ x: target.x, y: target.y, r: 0, max: sword.splash, life: 0, color: sword.color }) }
         if (sword.chain > 0) this.chainFrom(target, sword.chain, sword.dmg * .62, sword.color)
         const force = this.stats.ultKnockback * (1 - target.resilience)
         target.x += Math.cos(sword.angle) * force; target.y += Math.sin(sword.angle) * force
-        this.traces.push({ points: [{ x: sword.x - sword.vx * 2.5, y: sword.y - sword.vy * 2.5 }, { x: sword.x, y: sword.y }], life: 0, max: 8, width: 3 * sword.size, color: sword.color })
+        this.pushTrace({ points: [{ x: sword.x - sword.vx * 2.5, y: sword.y - sword.vy * 2.5 }, { x: sword.x, y: sword.y }], life: 0, max: 8, width: 3 * sword.size, color: sword.color })
         if (sword.pierce-- <= 0) continue
         sword.targetUid = -1
       }
@@ -766,7 +781,7 @@ export class WangRongGame {
     if (enemy.hp <= 0 || this.hitBarrier(enemy) || enemy.stun > 0) return
     if (enemy.behavior === 'teleport' && --enemy.teleportCd <= 0) {
       enemy.x = Math.max(BARRIER_X + enemy.r + 16, enemy.x - (enemy.raging ? 154 : 92)); enemy.y = 38 + ((this.tick * 47 + enemy.uid * 89) % (HEIGHT - 76)); enemy.teleportCd = enemy.raging ? 52 : 112 + enemy.uid % 46
-      this.rings.push({ x: enemy.x, y: enemy.y, r: 0, max: 42, life: 0, color: enemy.raging ? PAL.rage : enemy.accent })
+      this.pushRing({ x: enemy.x, y: enemy.y, r: 0, max: 42, life: 0, color: enemy.raging ? PAL.rage : enemy.accent })
     }
     if (enemy.dashCd > 0 && --enemy.dashCd <= 0) { enemy.x -= 54 + enemy.speed * 8; enemy.dashCd = 48 }
     const rageSpeed = enemy.raging ? enemy.rageSpeedMul : 1
@@ -834,7 +849,7 @@ export class WangRongGame {
         this.damageEnemy(enemy, bolt.dmg, color)
         if (bolt.form === 7) enemy.slow = Math.max(enemy.slow, Math.round(120 * (1 - enemy.resilience)))
         if (bolt.knockback > 0) enemy.x += bolt.knockback * (1 - enemy.resilience)
-        if (bolt.splash > 0) { this.splash(enemy, bolt.splash, bolt.dmg * 0.55, color); if (bolt.form === 6) { this.audio?.play('explosion'); this.rings.push({ x: enemy.x, y: enemy.y, r: 0, max: bolt.splash, life: 0, color }) } }
+        if (bolt.splash > 0) { this.splash(enemy, bolt.splash, bolt.dmg * 0.55, color); if (bolt.form === 6) { this.audio?.play('explosion'); this.pushRing({ x: enemy.x, y: enemy.y, r: 0, max: bolt.splash, life: 0, color }) } }
         if (bolt.chain > 0) { this.chainFrom(enemy, bolt.chain, bolt.dmg * 0.64, color); this.audio?.play('chain_lightning') }
         if (bolt.pierce > 0) bolt.pierce--; else { consumed = true; break }
       }
@@ -861,12 +876,21 @@ export class WangRongGame {
   }
   private wingPos(wing: Wingman, index: number): { x: number; y: number } { const a = wing.angle + index / Math.max(1, this.wingmen.length) * Math.PI * 2; return { x: HERO.x + Math.cos(a) * (58 + Math.floor(index / 4) * 20), y: HERO.y + Math.sin(a) * (58 + Math.floor(index / 4) * 20) } }
   private findTarget(x: number, y: number, range: number, excluded?: Set<number>): Enemy | null { let target: Enemy | null = null; let best = range; for (const enemy of this.enemies) { const d = Math.hypot(enemy.x - x, enemy.y - y); if (enemy.hp > 0 && !excluded?.has(enemy.uid) && d < best) { best = d; target = enemy } } return target }
+  private currentGuardSources(): Enemy[] {
+    if (this.guardSourceTick !== this.tick || this.guardSourceEnemies !== this.enemies || this.guardSourceLength !== this.enemies.length) {
+      this.guardSourceTick = this.tick; this.guardSourceEnemies = this.enemies; this.guardSourceLength = this.enemies.length
+      this.guardSources = this.enemies.filter((enemy) => enemy.hp > 0 && enemy.guardAura > 0)
+    }
+    return this.guardSources
+  }
   private damageEnemy(enemy: Enemy, raw: number, color: string, control = true): void {
     if (enemy.phaseCycle && (this.tick + enemy.uid * 17) % 180 > 132) { this.burst(enemy.x, enemy.y, enemy.accent, 2); return }
-    const nearbyGuard = this.enemies.reduce((best, ally) => ally !== enemy && ally.hp > 0 && ally.guardAura > 0 && Math.hypot(ally.x - enemy.x, ally.y - enemy.y) < 145 ? Math.max(best, ally.guardAura) : best, 0)
+    let nearbyGuard = 0
+    for (const ally of this.currentGuardSources()) if (ally !== enemy && ally.hp > 0 && Math.hypot(ally.x - enemy.x, ally.y - enemy.y) < 145) nearbyGuard = Math.max(nearbyGuard, ally.guardAura)
     const armor = Math.max(0, enemy.armor + nearbyGuard - (enemy.kind === 'boss' ? this.stats.bossArmorBreak : 0)); let damage = Math.max(1, raw * (enemy.kind === 'boss' ? this.stats.bossDamage : 1) - armor * 0.45) * enemy.damageTakenMul
     if (Math.random() < this.stats.critChance) damage *= this.stats.critDamage
-    enemy.hp -= damage; enemy.hitFlash = 5; this.audio?.play('enemy_hit')
+    enemy.hp -= damage; enemy.hitFlash = 5
+    if (this.lastHitSoundTick !== this.tick) { this.audio?.play('enemy_hit'); this.lastHitSoundTick = this.tick }
     if (this.stats.execute > 0 && enemy.hp / enemy.maxHp <= this.stats.execute) enemy.hp = 0
     if (control) {
       if (this.stats.burn > 0) enemy.burn = Math.max(enemy.burn, this.stats.burn)
@@ -883,17 +907,18 @@ export class WangRongGame {
   private chainFrom(origin: Enemy, count: number, damage: number, color: string): void {
     let current = origin; const points = [{ x: current.x, y: current.y }]; const used = new Set([origin.uid])
     for (let i = 0; i < count; i++) { let target: Enemy | null = null; let best = 190; for (const enemy of this.enemies) { const d = Math.hypot(enemy.x - current.x, enemy.y - current.y); if (!used.has(enemy.uid) && enemy.hp > 0 && d < best) { best = d; target = enemy } } if (!target) break; used.add(target.uid); this.damageEnemy(target, damage, color, false); points.push({ x: target.x, y: target.y }); current = target }
-    if (points.length > 1) this.traces.push({ points, life: 0, max: 12, width: 4, color })
+    if (points.length > 1) this.pushTrace({ points, life: 0, max: 12, width: 4, color })
   }
   private resolveDeaths(): void {
-    const alive: Enemy[] = []; const spawned: Enemy[] = []
+    const alive: Enemy[] = []; const spawned: Enemy[] = []; let changed = false
     for (const enemy of this.enemies) {
       if (enemy.hp > 0) { alive.push(enemy); continue }
       if (enemy.hp <= -900) continue
       if (enemy.revives > 0) { enemy.revives--; enemy.hp = enemy.maxHp * .44; enemy.raging = true; alive.push(enemy); this.pushCallout(`${enemy.name} 复起`, enemy.accent); continue }
-      spawned.push(...this.onKill(enemy))
+      spawned.push(...this.onKill(enemy)); changed = true
     }
     this.enemies = [...alive, ...spawned]
+    if (changed) this.emit()
   }
   private makeClone(source: Enemy, hpFrac: number, offset = 0): Enemy {
     return { ...source, uid: ++this.enemyUid, name: `${source.name}·影`, x: source.x + 18 + offset, y: Math.max(20, Math.min(HEIGHT - 20, source.y + (offset || (source.uid % 2 ? 34 : -34)))),
@@ -910,7 +935,7 @@ export class WangRongGame {
       if (this.crystalHp <= 0) this.gameOver()
     }
     this.streak = this.playFrames - this.lastKillFrame < 120 ? this.streak + 1 : 1; this.lastKillFrame = this.playFrames
-    if (this.streak === 5) this.pushCallout('五连斩', PAL.gold); if (this.streak === 10) this.pushCallout('十连斩', PAL.gold); this.emit()
+    if (this.streak === 5) this.pushCallout('五连斩', PAL.gold); if (this.streak === 10) this.pushCallout('十连斩', PAL.gold)
     return enemy.splits > 0 && !enemy.clone ? Array.from({ length: Math.min(4, enemy.splits) }, (_, index) => this.makeClone(enemy, .22, (index - enemy.splits / 2) * 24)) : []
   }
 
@@ -933,7 +958,12 @@ export class WangRongGame {
     for (const trace of this.traces) trace.life++; this.traces = this.traces.filter((trace) => trace.life < trace.max)
     for (const callout of this.callouts) callout.life++; this.callouts = this.callouts.filter((callout) => callout.life < callout.max)
   }
-  private burst(x: number, y: number, color: string, count: number): void { for (let i = 0; i < count; i++) { const a = i / count * Math.PI * 2 + this.tick % 7; const speed = 1.5 + i % 5; this.particles.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: 0, max: 18 + i % 14, size: 2 + i % 4, color }) } }
+  private burst(x: number, y: number, color: string, count: number): void {
+    const emitted = Math.min(count, Math.max(0, MAX_PARTICLES - this.particles.length))
+    for (let i = 0; i < emitted; i++) { const a = i / Math.max(1, emitted) * Math.PI * 2 + this.tick % 7; const speed = 1.5 + i % 5; this.particles.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: 0, max: 18 + i % 14, size: 2 + i % 4, color }) }
+  }
+  private pushTrace(trace: Trace): void { if (this.traces.length >= MAX_TRACES) this.traces.splice(0, this.traces.length - MAX_TRACES + 1); this.traces.push(trace) }
+  private pushRing(ring: Ring): void { if (this.rings.length >= MAX_RINGS) this.rings.splice(0, this.rings.length - MAX_RINGS + 1); this.rings.push(ring) }
   private pushCallout(text: string, color: string): void { this.callouts.push({ text, life: 0, max: 66, color }) }
   private attackColor(): string { return this.config.attackModes.find((mode) => mode.id === this.stats.attackForm)?.color ?? this.hero.accentColor }
   private distanceToSegment(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number { const dx = x2 - x1; const dy = y2 - y1; const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy)) }
@@ -1071,15 +1101,16 @@ export class WangRongGame {
   private drawUltimateSwords(): void {
     const c = this.ctx
     for (const sword of this.ultimateSwords) {
-      const waiting = sword.age <= sword.delay; c.save(); c.translate(sword.x, sword.y); c.rotate(sword.angle); c.scale(sword.size, sword.size); c.globalAlpha = waiting ? .38 + .28 * Math.sin((this.tick + sword.delay) * .2) : 1
-      c.shadowColor = sword.color; c.shadowBlur = waiting ? 16 : 9; c.strokeStyle = sword.color; c.lineWidth = 3
-      c.beginPath(); c.moveTo(-17, 0); c.lineTo(12, 0); c.stroke(); c.strokeStyle = PAL.paper; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-8, 0); c.lineTo(13, 0); c.stroke()
+      const waiting = sword.age <= sword.delay; const alpha = waiting ? .38 + .28 * Math.sin((this.tick + sword.delay) * .2) : 1
+      c.save(); c.translate(sword.x, sword.y); c.rotate(sword.angle); c.scale(sword.size, sword.size)
+      c.globalAlpha = alpha * .22; c.strokeStyle = sword.color; c.lineWidth = waiting ? 11 : 8; c.beginPath(); c.moveTo(-18, 0); c.lineTo(15, 0); c.stroke()
+      c.globalAlpha = alpha; c.strokeStyle = sword.color; c.lineWidth = 3; c.beginPath(); c.moveTo(-17, 0); c.lineTo(12, 0); c.stroke(); c.strokeStyle = PAL.paper; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-8, 0); c.lineTo(13, 0); c.stroke()
       c.fillStyle = sword.color; c.beginPath(); c.moveTo(18, 0); c.lineTo(10, -4); c.lineTo(10, 4); c.closePath(); c.fill(); c.strokeStyle = PAL.gold; c.lineWidth = 2; c.beginPath(); c.moveTo(-10, -5); c.lineTo(-10, 5); c.stroke(); c.restore()
     }
   }
-  private drawTraces(): void { const c = this.ctx; for (const trace of this.traces) { c.save(); c.globalAlpha = Math.max(0, 1 - trace.life / trace.max); c.strokeStyle = trace.color; c.lineWidth = trace.width; c.shadowColor = trace.color; c.shadowBlur = 18; c.beginPath(); trace.points.forEach((point, index) => index ? c.lineTo(point.x, point.y) : c.moveTo(point.x, point.y)); c.stroke(); c.strokeStyle = PAL.paper; c.lineWidth = Math.max(2, trace.width * .28); c.stroke(); c.restore() } }
+  private drawTraces(): void { const c = this.ctx; for (const trace of this.traces) { const alpha = Math.max(0, 1 - trace.life / trace.max); c.globalAlpha = alpha * .22; c.strokeStyle = trace.color; c.lineWidth = trace.width + 8; c.beginPath(); trace.points.forEach((point, index) => index ? c.lineTo(point.x, point.y) : c.moveTo(point.x, point.y)); c.stroke(); c.globalAlpha = alpha; c.strokeStyle = trace.color; c.lineWidth = trace.width; c.stroke(); c.strokeStyle = PAL.paper; c.lineWidth = Math.max(2, trace.width * .28); c.stroke() } c.globalAlpha = 1 }
   private drawRings(): void { const c = this.ctx; for (const ring of this.rings) { c.save(); c.globalAlpha = Math.max(0, 1 - ring.life / 30); c.strokeStyle = ring.color; c.lineWidth = 8; c.beginPath(); c.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2); c.stroke(); c.restore() } }
-  private drawParticles(): void { const c = this.ctx; for (const p of this.particles) { c.save(); c.globalAlpha = 1 - p.life / p.max; c.fillStyle = p.color; c.fillRect(p.x, p.y, Math.max(1, p.size * (1 - p.life / p.max)), Math.max(1, p.size * (1 - p.life / p.max))); c.restore() } }
+  private drawParticles(): void { const c = this.ctx; for (const p of this.particles) { c.globalAlpha = 1 - p.life / p.max; c.fillStyle = p.color; c.fillRect(p.x, p.y, Math.max(1, p.size * (1 - p.life / p.max)), Math.max(1, p.size * (1 - p.life / p.max))) } c.globalAlpha = 1 }
   private drawAim(): void { const c = this.ctx; c.strokeStyle = 'rgba(120,226,244,.25)'; c.lineWidth = 2; c.setLineDash([6, 10]); c.beginPath(); c.moveTo(HERO.x, HERO.y); c.lineTo(this.aimX, this.aimY); c.stroke(); c.setLineDash([]); c.strokeStyle = this.attackColor(); c.beginPath(); c.arc(this.aimX, this.aimY, 12, 0, Math.PI * 2); c.stroke() }
   private drawCallouts(): void { const c = this.ctx; for (const item of this.callouts) { const t = item.life / item.max; c.save(); c.globalAlpha = t < .8 ? 1 : 1 - (t - .8) / .2; c.fillStyle = item.color; c.font = 'bold 52px "PingFang SC", "Noto Sans SC", sans-serif'; c.textAlign = 'center'; c.shadowColor = 'rgba(0,0,0,.65)'; c.shadowBlur = 16; c.fillText(item.text, WIDTH / 2, HEIGHT * .3); c.restore() } }
   private roundRect(x: number, y: number, width: number, height: number, radius: number): void { const c = this.ctx; const r = Math.min(radius, width / 2, height / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + width, y, x + width, y + height, r); c.arcTo(x + width, y + height, x, y + height, r); c.arcTo(x, y + height, x, y, r); c.arcTo(x, y, x + width, y, r); c.closePath() }

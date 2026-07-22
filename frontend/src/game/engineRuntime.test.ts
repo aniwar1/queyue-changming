@@ -188,9 +188,9 @@ describe('data-driven attack forms', () => {
 
   it('assigns teleporting, irregular and ranged movement to different monster families', () => {
     const game = createGame() as any
-    expect(game.makeEnemy(monster({ id: 'shadow_runner' })).behavior).toBe('teleport')
-    expect(game.makeEnemy(monster({ id: 'venom_crawler' })).behavior).toBe('erratic')
-    expect(game.makeEnemy(monster({ id: 'storm_scout' })).behavior).toBe('ranged')
+    expect(game.makeEnemy(monster({ id: 'shadow_runner' }), undefined, []).behavior).toBe('teleport')
+    expect(game.makeEnemy(monster({ id: 'venom_crawler' }), undefined, []).behavior).toBe('erratic')
+    expect(game.makeEnemy(monster({ id: 'storm_scout' }), undefined, []).behavior).toBe('ranged')
   })
 
   it('lets hostile and hero projectiles cancel each other', () => {
@@ -202,10 +202,49 @@ describe('data-driven attack forms', () => {
     expect(game.enemyBolts).toHaveLength(0)
   })
 
-  it('replaces the old one-shot shockwave with a staged sword formation', () => {
+  it('keeps the staged sword formation within its simulation budget without losing damage', () => {
     const game = createGame() as any
+    game.stats.ultForm = 1
+    game.stats.ultRadius = 500
+    game.ultimateFormLevels.set(1, 6)
+    const profile = game.ultimateProfile(1, 6)
+    const plannedDamage = profile.count * Math.max(3, game.stats.ultDamage * .32 * profile.damageMul)
     game.castUltimate()
-    expect(game.ultimateSwords.length).toBeGreaterThanOrEqual(40)
+    expect(game.ultimateSwords.length).toBeLessThanOrEqual(28)
+    expect(game.ultimateSwords.reduce((sum: number, sword: { dmg: number }) => sum + sword.dmg, 0)).toBeCloseTo(plannedDamage, 5)
     expect(game.ultimateSwords.some((sword: { delay: number }) => sword.delay > 0)).toBe(true)
+  })
+
+  it('uses indexed ultimate targets instead of scanning every enemy for every sword', () => {
+    const game = createGame() as any
+    const enemies = Array.from({ length: 36 }, (_, index) => {
+      const enemy = game.makeEnemy(monster(), 60 + index * 16)
+      enemy.x = 760 + index * 4
+      return enemy
+    })
+    const arrayFind = enemies.find.bind(enemies)
+    let findCalls = 0
+    Object.defineProperty(enemies, 'find', { value: (...args: Parameters<typeof enemies.find>) => { findCalls++; return arrayFind(...args) } })
+    game.enemies = enemies
+    game.castUltimate()
+    for (const sword of game.ultimateSwords) sword.delay = 0
+    game.updateUltimateSwords()
+    expect(findCalls).toBe(0)
+  })
+
+  it('batches mass-kill state updates and caps transient particles', () => {
+    const game = createGame() as any
+    game.nextXp = 100_000
+    game.enemies = Array.from({ length: 24 }, (_, index) => {
+      const enemy = game.makeEnemy(monster(), 80 + index * 20)
+      enemy.hp = 0
+      return enemy
+    })
+    game.cb.onState.mockClear()
+    game.resolveDeaths()
+    expect(game.cb.onState).toHaveBeenCalledTimes(1)
+
+    for (let index = 0; index < 30; index++) game.burst(500, 360, 'rgb(230,180,90)', 36)
+    expect(game.particles.length).toBeLessThanOrEqual(360)
   })
 })
