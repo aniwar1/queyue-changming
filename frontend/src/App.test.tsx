@@ -16,6 +16,10 @@ describe('App without the score ledger', () => {
     render(<App />)
 
     expect(await screen.findByRole('button', { name: '择将入阵' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '月下城关前并肩而立的女将、机关师与剑客' })).toBeInTheDocument()
+    expect(screen.queryByText('瞄准攻击')).not.toBeInTheDocument()
+    expect(screen.queryByText('释放大招')).not.toBeInTheDocument()
+    expect(screen.queryByText('选择升级')).not.toBeInTheDocument()
     expect(screen.queryByText(/折桂录|阵中名次|重读名录|同榜竞逐/)).not.toBeInTheDocument()
   })
 
@@ -26,6 +30,9 @@ describe('App without the score ledger', () => {
     expect(screen.getByRole('button', { name: '选择王荣荣' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '选择沈曜' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '选择裴凌霄' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '王荣荣的3D人物形象' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '沈曜的3D人物形象' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '裴凌霄的3D人物形象' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '选择王荣荣' }))
     expect(await screen.findByText('战场已就绪')).toBeInTheDocument()
     expect(screen.queryByText(/折桂录|阵中名次|重读名录|同榜竞逐/)).not.toBeInTheDocument()
