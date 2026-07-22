@@ -44,7 +44,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
   const xpFrac = Math.max(0, Math.min(1, xp / nextXp))
   const ultReady = (snap?.ultFrac ?? 0) >= 1 && snap?.status === 'playing'
   const endState = snap?.status === 'gameover' || snap?.status === 'victory'
-  const partnerNames = snap?.partnerNames ?? []
+  const spiritNames = snap?.partnerNames ?? []
   const bossPresent = (snap?.bossAlive ?? 0) > 0
 
   return (
@@ -73,7 +73,10 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
           <span><b>{snap?.kills ?? 0}</b> 击杀</span>
           <span className="asset-projectile">弹道 · {snap?.attackFormName ?? '初式'} Lv.{snap?.attackFormLevel ?? 1}</span>
           <span className="asset-ultimate">剑阵 · {snap?.ultimateFormName ?? '归宗'} Lv.{snap?.ultimateFormLevel ?? 1}</span>
-          <span title={partnerNames.join('、')}>伙伴 · {partnerNames[0] ? `${partnerNames[0]}${partnerNames.length > 1 ? ` 等${partnerNames.length}人` : ''}` : '待结识'}</span>
+          <div className={`spirit-roster ${spiritNames.length ? 'is-awake' : ''}`} title={spiritNames.join('、')}>
+            <SpiritSigil count={spiritNames.length} />
+            <span><small>灵宠</small><b>{spiritNames[0] ? `${spiritNames[0]}${spiritNames.length > 1 ? ` 等${spiritNames.length}灵` : ''}` : '契约未启'}</b></span>
+          </div>
           <span>距三轨专精 {snap?.nextMilestoneIn ?? 2} 级</span>
         </div>
         <div className={`boss-state ${bossPresent ? 'is-present' : ''} ${snap?.bossRaging ? 'is-raging' : ''}`} aria-live="polite">
@@ -94,7 +97,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
             <div className="panel skill-panel">
               <p className="panel-kicker">{snap.level % 3 === 0 ? `第 ${snap.level} 级 · 三轨专精` : '等级提升'}</p>
               <h2>{snap.level % 3 === 0 ? '形态突破' : '选择升级'}</h2>
-              <p className="sub">{snap.level % 3 === 0 ? '固定出现子弹、大招、伙伴三条路线。首次解锁留下永久传承，再次选择则沿该形态继续升级。' : '选一个，立即生效。每 3 级会进入一次三轨专精。'}</p>
+              <p className="sub">{snap.level % 3 === 0 ? '固定出现子弹、大招、灵宠三条路线。首次解锁留下永久传承，再次选择则沿该形态继续升级。' : '选一个，立即生效。每 3 级会进入一次三轨专精。'}</p>
               <div className="skill-options">
                 {snap.choices.map((choice) => (
                   <button key={choice.id} className={`skill-card skill-${choice.track}`} onClick={() => gameRef.current?.selectSkill(choice.id)}>
@@ -126,5 +129,17 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
 }
 
 function trackLabel(track: string): string {
-  return ({ projectile: '攻击形态', tempo: '攻速', crit: '暴击', ultimate: '大招', barrier: '护盾', wingman: '伙伴', control: '控制', survival: '生存', economy: '成长', boss: '首领' } as Record<string, string>)[track] ?? track
+  return ({ projectile: '攻击形态', tempo: '攻速', crit: '暴击', ultimate: '大招', barrier: '护盾', wingman: '灵宠', control: '控制', survival: '生存', economy: '成长', boss: '首领' } as Record<string, string>)[track] ?? track
+}
+
+function SpiritSigil({ count }: { count: number }) {
+  return (
+    <svg className="spirit-sigil" viewBox="0 0 44 44" aria-hidden="true">
+      <path className="sigil-shell" d="M22 2 35 8l7 14-7 14-13 6-13-6L2 22 9 8Z" />
+      <path className="sigil-ears" d="m13 18 2-9 7 6 7-6 2 9-3 11-6 5-6-5Z" />
+      <path className="sigil-face" d="m17 22 3 2m7-2-3 2m-5 5 3 2 3-2" />
+      <path className="sigil-tail" d="M31 29c7 0 8 6 3 8" />
+      {count > 0 && <text x="35" y="13">{count}</text>}
+    </svg>
+  )
 }

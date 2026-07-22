@@ -119,15 +119,25 @@ describe('data-driven attack forms', () => {
     expect(enemy.hp).toBe(afterFirstHit)
   })
 
-  it('starts with small projectiles and grows them after a size upgrade', () => {
+  it('starts the sword arc wide and grows it further after a size upgrade', () => {
     const game = createGame() as any
     game.stats.attackForm = 2
     game.fireAttack()
-    expect(game.bolts[0].r).toBe(4.5)
+    expect(game.bolts[0].r).toBe(24)
     game.applyEffect('projectileSize', .5)
     game.bolts = []
     game.fireAttack()
-    expect(game.bolts[0].r).toBeCloseTo(6.75)
+    expect(game.bolts[0].r).toBeCloseTo(36)
+  })
+
+  it('turns the swordsman projectile into a slow wide sword arc and starts a swing animation', () => {
+    const game = createGame() as any
+    game.stats.attackForm = 2
+    game.fireAttack()
+    const swordArc = game.bolts[0]
+    expect(Math.hypot(swordArc.vx, swordArc.vy)).toBeLessThanOrEqual(8)
+    expect(swordArc.r).toBeGreaterThanOrEqual(16)
+    expect(game.heroAttackFrames).toBeGreaterThan(0)
   })
 
   it('lets the returning sword cross the middle and turn only at the enemy edge', () => {
@@ -146,11 +156,16 @@ describe('data-driven attack forms', () => {
     expect(game.bolts).toHaveLength(1)
   })
 
-  it('adds distinct named people as companions', () => {
+  it('turns recruited companions into named spirit pets that hold formation beside the hero', () => {
     const game = createGame() as any
     game.addWingmen(2)
-    expect(game.snapshot().partnerNames).toEqual(['曜承锋', '苏月弦'])
+    const before = game.wingmen.map((wing: any, index: number) => game.wingPos(wing, index))
+    game.updateWingmen()
+    const after = game.wingmen.map((wing: any, index: number) => game.wingPos(wing, index))
+    expect(game.snapshot().partnerNames).toEqual(['曜·焰牙', '苏·青鸢'])
     expect(game.wingmen.map((wing: any) => wing.partner.role)).toEqual(['战士', '射手'])
+    expect(after).toEqual(before)
+    expect(after.every((point: { x: number; y: number }) => Math.abs(point.x - 170) <= 118 && Math.abs(point.y - 360) <= 92)).toBe(true)
   })
 
   it('offers dozens of composable elite affixes including the requested archetypes', () => {

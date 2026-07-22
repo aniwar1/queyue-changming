@@ -104,7 +104,7 @@ interface Particle { x: number; y: number; vx: number; vy: number; life: number;
 interface Ring { x: number; y: number; r: number; max: number; life: number; color: string }
 interface Trace { points: Array<{ x: number; y: number }>; life: number; max: number; width: number; color: string }
 interface Callout { text: string; life: number; max: number; color: string }
-interface Wingman { angle: number; cd: number; partner: PartnerDef }
+interface Wingman { cd: number; partner: PartnerDef }
 
 const PAL = {
   floor1: 'rgb(17, 30, 29)', floor2: 'rgb(9, 19, 19)', lane: 'rgb(28, 45, 40)', edge: 'rgb(119, 99, 59)',
@@ -186,6 +186,8 @@ export class WangRongGame {
   private attackFormLevels = new Map<number, number>()
   private ultimateFormLevels = new Map<number, number>()
   private firing = false
+  private heroAttackFrames = 0
+  private heroAttackAngle = 0
   private aimX = WIDTH * 0.66
   private aimY = HEIGHT / 2
   private fireTimer = 0
@@ -246,7 +248,7 @@ export class WangRongGame {
     this.lastHitSoundTick = -1; this.guardSourceTick = -1; this.guardSourceLength = -1; this.guardSourceEnemies = null; this.guardSources = []
     this.enemyGrid.clear(); this.enemyCandidates.length = 0; this.boltGrid.clear(); this.boltCandidates.length = 0; this.spatialQueryStamp = 0
     this.level = 1; this.xp = 0; this.upgradeCount = 0; this.choices = []; this.acquired.clear(); this.affinity.clear()
-    this.firing = false; this.fireTimer = 0; this.autoTimer = 0; this.ultTimer = 0; this.resetStats(); this.emit()
+    this.firing = false; this.heroAttackFrames = 0; this.heroAttackAngle = 0; this.fireTimer = 0; this.autoTimer = 0; this.ultTimer = 0; this.resetStats(); this.emit()
   }
   snapshot(): GameSnapshot {
     const bosses = this.enemies.filter((enemy) => enemy.kind === 'boss' && enemy.hp > 0)
@@ -261,7 +263,7 @@ export class WangRongGame {
       score: this.score, kills: this.kills, crystalHp: Math.max(0, Math.ceil(this.crystalHp)), crystalMax: this.crystalMax,
       ultFrac: Math.min(1, 1 - this.ultTimer / this.ultCd()), status: this.status, seconds: Math.floor(this.playFrames / 60),
       barrierHp: Math.max(0, Math.ceil(this.barrierHp)), barrierMax: Math.max(0, Math.ceil(this.barrierMax)),
-      barrierActive: this.barrierHp > 0, wingmen: this.wingmen.length, partnerNames: this.wingmen.map((wing) => wing.partner.name), bossAlive: bosses.length,
+      barrierActive: this.barrierHp > 0, wingmen: this.wingmen.length, partnerNames: this.wingmen.map((wing) => this.spiritName(wing.partner)), bossAlive: bosses.length,
       bossRaging: bosses.some((enemy) => enemy.raging), bossName: leadBoss?.name ?? '', bossHpFrac: leadBoss ? Math.max(0, leadBoss.hp / leadBoss.maxHp) : 0,
       eliteAlive: this.enemies.filter((enemy) => enemy.elite && enemy.hp > 0).length,
       attackFormName: attackMode?.name ?? `形态 ${this.stats.attackForm}`, attackFormLevel: attackLevel, attackFormNext: this.attackUpgradeText(this.stats.attackForm, attackLevel + 1),
@@ -277,7 +279,7 @@ export class WangRongGame {
     this.acquired.add(skill.id)
     this.affinity.set(skill.track, (this.affinity.get(skill.track) ?? 0) + 1)
     for (const effect of skill.effects) this.applyEffect(effect.key, effect.value)
-    this.pushCallout(skill.name, PAL.gold)
+    this.pushCallout(this.choiceView(skill).name, PAL.gold)
     this.choices = []; this.status = 'playing'
     if (this.xp >= this.nextXp) this.levelUp()
     this.emit()
@@ -620,7 +622,7 @@ export class WangRongGame {
   }
   private attackUpgradeText(form: number, level: number): string {
     return ([
-      level % 2 ? '贯穿 +1' : '弹体增粗', '追踪伤害与弹速', '剑体增粗与暴击', '子弹数量 +1', '摆幅增粗并增弹',
+      level % 2 ? '贯穿 +1' : '弹体增粗', '追踪伤害与弹速', '剑气范围与暴击', '子弹数量 +1', '摆幅增粗并增弹',
       '连锁目标 +1', '爆炸范围与弹体', '冰弹数量与减速', '光束增粗并提速', '飞剑数量与暴伤',
     ][form] ?? '形态威力提升') + `（Lv.${level}）`
   }
@@ -643,6 +645,15 @@ export class WangRongGame {
       const action = known ? (ultimate.value === this.stats.ultForm ? '强化当前大招' : '切换并强化已解锁大招') : '解锁大招，永久保留传承加成'
       return { id: skill.id, track: skill.track, name: skill.name, desc: `${action}；${this.ultimateUpgradeText(ultimate.value, Math.max(2, known + 1))}` }
     }
+    if (skill.track === 'wingman') {
+      const effects = new Set(skill.effects.map((effect) => effect.key))
+      if (effects.has('addWingman')) return { id: skill.id, track: skill.track, name: skill.effects.find((effect) => effect.key === 'addWingman')!.value > 1 ? '双灵契约' : '灵宠契约', desc: '召来灵宠守在身侧，自动追击迫近的敌人。' }
+      if (effects.has('wingmanDamage')) return { id: skill.id, track: skill.track, name: '兽魂淬炼', desc: '灵宠攻击威力提升，并继承现有灵宠阵列。' }
+      if (effects.has('wingmanRate')) return { id: skill.id, track: skill.track, name: '灵息相通', desc: '灵宠出手更频密，与主人协同追击。' }
+      if (effects.has('wingmanRange')) return { id: skill.id, track: skill.track, name: '巡猎本能', desc: '灵宠更早锁定远处敌人。' }
+      if (effects.has('wingmanPierce')) return { id: skill.id, track: skill.track, name: '破阵灵爪', desc: '灵宠攻击获得额外穿透。' }
+      if (effects.has('wingmanSplash')) return { id: skill.id, track: skill.track, name: '灵焰迸发', desc: '灵宠命中后波及附近敌人。' }
+    }
     return { id: skill.id, track: skill.track, name: skill.name, desc: skill.desc }
   }
   private unlockBarrier(): void {
@@ -655,14 +666,35 @@ export class WangRongGame {
       const used = new Set(this.wingmen.map((wing) => wing.partner.id))
       const partner = this.config.partners.find((candidate) => !used.has(candidate.id)) ?? this.config.partners[this.wingmen.length % this.config.partners.length]
       if (!partner) return
-      this.wingmen.push({ angle: (this.wingmen.length / Math.max(1, target)) * Math.PI * 2, cd: 12 + this.wingmen.length * 6, partner })
-      this.pushCallout(`结识 ${partner.name}`, partner.accent)
+      this.wingmen.push({ cd: 12 + this.wingmen.length * 6, partner })
+      this.pushCallout(`契约 ${this.spiritName(partner)}`, partner.accent)
     }
+  }
+
+  private spiritName(partner: PartnerDef): string {
+    const prefix = partner.name.slice(0, 1) || partner.glyph || '灵'
+    const role = partner.role
+    if (role.includes('射') || role.includes('弓')) return `${prefix}·青鸢`
+    if (role.includes('法')) return `${prefix}·灵狐`
+    if (role.includes('辅') || role.includes('医')) return `${prefix}·瑞鹿`
+    if (role.includes('坦') || role.includes('盾')) return `${prefix}·玄甲`
+    if (role.includes('战') || role.includes('刺')) return `${prefix}·焰牙`
+    return `${prefix}·云狸`
+  }
+  private spiritForm(partner: PartnerDef): 'bird' | 'fox' | 'deer' | 'tortoise' | 'hound' | 'cat' {
+    const role = partner.role
+    if (role.includes('射') || role.includes('弓')) return 'bird'
+    if (role.includes('法')) return 'fox'
+    if (role.includes('辅') || role.includes('医')) return 'deer'
+    if (role.includes('坦') || role.includes('盾')) return 'tortoise'
+    if (role.includes('战') || role.includes('刺')) return 'hound'
+    return 'cat'
   }
 
   private fireAttack(): void {
     const form = this.stats.attackForm
     const angle = Math.atan2(this.aimY - HERO.y, this.aimX - HERO.x)
+    this.heroAttackFrames = this.hero.visualProfile.silhouette === 'swordsman' ? 18 : 9; this.heroAttackAngle = angle
     const mode = this.attackModes.get(form)
     this.audio?.play(mode?.soundCue ?? (form === 8 ? 'laser_fire' : form === 2 || form === 9 ? 'sword_fire' : 'wave_fire'))
     if (form === 8) { this.fireLaser(angle); return }
@@ -672,9 +704,9 @@ export class WangRongGame {
     for (let index = 0; index < count; index++) {
       const offset = count === 1 ? 0 : -spread / 2 + (spread * index) / (count - 1)
       const damageMul = form === 3 ? 0.72 : form === 9 ? 0.68 : 1
-      const baseRadius = form === 0 ? 11 : form === 6 ? 8 : form === 7 ? 5 : form === 9 ? 5 : 4.5
+      const baseRadius = form === 0 ? 11 : form === 2 ? 24 : form === 6 ? 8 : form === 7 ? 5 : form === 9 ? 5 : 4.5
       const radius = baseRadius * this.stats.projectileScale
-      const speed = (form === 6 ? 9 : form === 0 ? 11 : 14) * this.stats.boltSpeedMul
+      const speed = (form === 2 ? 7.2 : form === 6 ? 9 : form === 0 ? 11 : 14) * this.stats.boltSpeedMul
       this.spawnBolt(angle + offset, HERO.x, HERO.y, this.stats.boltDamage * damageMul, speed, radius,
         form === 0 ? Math.max(4, this.stats.boltPierce) : this.stats.boltPierce,
         form === 5 ? Math.max(3, this.stats.chain) : this.stats.chain,
@@ -771,7 +803,7 @@ export class WangRongGame {
   }
 
   private update(): void {
-    this.tick++; this.updateEffects()
+    this.tick++; this.updateEffects(); if (this.heroAttackFrames > 0) this.heroAttackFrames--
     if (this.status !== 'playing') return
     this.playFrames++; if (this.ultTimer > 0) this.ultTimer--; this.updateBarrier(); this.updateStage()
     if (this.fireTimer > 0) this.fireTimer--
@@ -851,7 +883,7 @@ export class WangRongGame {
       if (bolt.form === 1 || bolt.form === 9) this.steerBolt(bolt, bolt.form === 9 ? 0.2 : 0.12)
       if (bolt.form === 2 && bolt.vx > 0 && bolt.x >= WIDTH - 90) { const a = Math.atan2(HERO.y - bolt.y, HERO.x - bolt.x); const speed = Math.hypot(bolt.vx, bolt.vy); bolt.vx = Math.cos(a) * speed; bolt.vy = Math.sin(a) * speed; bolt.hitIds.clear() }
       if (bolt.form === 4) { const wave = Math.sin(bolt.age * 0.36 + bolt.phase * Math.PI) * 2.8; const len = Math.hypot(bolt.baseVx, bolt.baseVy) || 1; bolt.x += bolt.vx + (-bolt.baseVy / len) * wave; bolt.y += bolt.vy + (bolt.baseVx / len) * wave } else { bolt.x += bolt.vx; bolt.y += bolt.vy }
-      const maxAge = bolt.form === 2 ? 180 : 96
+      const maxAge = bolt.form === 2 ? 320 : 96
       if (bolt.age > maxAge || bolt.x < -60 || bolt.x > WIDTH + 60 || bolt.y < -60 || bolt.y > HEIGHT + 60) continue
       let consumed = false
       for (const enemy of this.nearbyEnemies(bolt.x, bolt.y, bolt.r)) {
@@ -881,7 +913,7 @@ export class WangRongGame {
   private autoAttack(): void { const target = this.findTarget(HERO.x, HERO.y, this.stats.autoRange); if (target) this.spawnBolt(Math.atan2(target.y - HERO.y, target.x - HERO.x), HERO.x, HERO.y, this.stats.autoDamage, 11, 3.5, 0, 0, 0, 0, 'auto') }
   private updateWingmen(): void {
     this.wingmen.forEach((wing, index) => {
-      wing.angle += 0.032; if (wing.cd > 0) wing.cd--; const p = this.wingPos(wing, index)
+      if (wing.cd > 0) wing.cd--; const p = this.wingPos(wing, index)
       const target = this.findTarget(p.x, p.y, this.stats.wingmanRange)
       if (target && wing.cd <= 0) {
         const damage = this.stats.wingmanDamage * wing.partner.damageMul
@@ -890,7 +922,14 @@ export class WangRongGame {
       }
     })
   }
-  private wingPos(wing: Wingman, index: number): { x: number; y: number } { const a = wing.angle + index / Math.max(1, this.wingmen.length) * Math.PI * 2; return { x: HERO.x + Math.cos(a) * (58 + Math.floor(index / 4) * 20), y: HERO.y + Math.sin(a) * (58 + Math.floor(index / 4) * 20) } }
+  private wingPos(_wing: Wingman, index: number): { x: number; y: number } {
+    const slots = [
+      { x: -50, y: -44 }, { x: -50, y: 44 }, { x: 44, y: -52 }, { x: 44, y: 52 },
+      { x: -94, y: -76 }, { x: -94, y: 76 }, { x: 94, y: -78 }, { x: 94, y: 78 },
+    ]
+    const slot = slots[index % slots.length]; const idle = Math.sin(this.tick * .055 + index * 1.37) * 2.5
+    return { x: HERO.x + slot.x, y: HERO.y + slot.y + idle }
+  }
   private spatialKey(cellX: number, cellY: number): number { return cellX * 64 + cellY }
   private rebuildEnemyGrid(): void {
     this.enemyGrid.clear()
@@ -1049,21 +1088,51 @@ export class WangRongGame {
   }
   private drawBarrier(): void { if (!this.barrierUnlocked || this.barrierHp <= 0) return; const c = this.ctx; c.fillStyle = 'rgba(89,188,170,0.42)'; this.roundRect(BARRIER_X - 8, LANE_TOP + 18, 16, LANE_BOTTOM - LANE_TOP - 36, 8); c.fill(); c.strokeStyle = PAL.jade; c.lineWidth = 3; this.roundRect(BARRIER_X - 12, LANE_TOP + 14, 24, LANE_BOTTOM - LANE_TOP - 28, 12); c.stroke() }
   private drawHero(): void {
-    const c = this.ctx; const facing: -1 | 1 = Math.cos(Math.atan2(this.aimY - HERO.y, this.aimX - HERO.x)) < 0 ? -1 : 1
-    const battleScale = Math.max(.64, Math.min(.9, Number(this.hero.visualProfile.battle_scale ?? .78)))
-    const scale = .775 * battleScale; c.save(); c.translate(HERO.x, HERO.y); c.scale(facing * scale, scale)
-    c.fillStyle = 'rgba(0,0,0,0.42)'; c.beginPath(); c.ellipse(0, 17, 14, 5, 0, 0, Math.PI * 2); c.fill(); const silhouette = this.hero.visualProfile.silhouette
-    if (silhouette === 'general') { c.fillStyle = 'rgb(145,45,40)'; c.beginPath(); c.moveTo(4, -5); c.quadraticCurveTo(24, 2, 20, 18); c.lineTo(8, 14); c.lineTo(-2, 4); c.fill() }
-    if (silhouette === 'swordsman') { c.fillStyle = 'rgb(224,225,217)'; c.beginPath(); c.moveTo(-8, -4); c.quadraticCurveTo(-18, 6, -15, 18); c.lineTo(14, 16); c.lineTo(8, -4); c.fill(); c.strokeStyle = this.hero.accentColor; c.lineWidth = 2; c.beginPath(); c.moveTo(8, 5); c.quadraticCurveTo(24, 15, 31, 7); c.stroke() }
-    c.strokeStyle = PAL.ink; c.lineWidth = 7; c.beginPath(); c.moveTo(-5, 7); c.lineTo(-7, 18); c.moveTo(5, 7); c.lineTo(7, 18); c.stroke(); c.strokeStyle = this.hero.accentColor; c.lineWidth = 3; c.stroke()
-    c.fillStyle = PAL.ink; this.roundRect(-10, -8, 20, 18, 4); c.fill(); c.fillStyle = this.hero.primaryColor; this.roundRect(-8, -6, 16, 14, 3); c.fill(); c.fillStyle = this.hero.accentColor; c.fillRect(-7, -4, 14, 4)
-    c.fillStyle = this.hero.accentColor; c.beginPath(); c.moveTo(-9, -7); c.lineTo(-17, -3); c.lineTo(-11, 4); c.lineTo(-7, 0); c.fill(); c.beginPath(); c.moveTo(9, -7); c.lineTo(17, -3); c.lineTo(11, 4); c.lineTo(7, 0); c.fill(); c.fillStyle = PAL.paper; c.beginPath(); c.moveTo(0, -4); c.lineTo(4, 1); c.lineTo(0, 7); c.lineTo(-4, 1); c.closePath(); c.fill()
-    c.fillStyle = 'rgb(224,183,140)'; c.beginPath(); c.arc(0, -14, 7, 0, Math.PI * 2); c.fill(); c.fillStyle = PAL.ink
-    if (silhouette === 'swordsman') { c.beginPath(); c.arc(1, -17, 8, Math.PI, Math.PI * 2); c.fill(); c.beginPath(); c.moveTo(-6, -16); c.lineTo(-14, -5); c.lineTo(-6, -9); c.fill() }
-    else { c.beginPath(); c.arc(0, -17, 7, Math.PI, Math.PI * 2); c.fill(); c.beginPath(); c.arc(3, -22, silhouette === 'general' ? 5 : 4, 0, Math.PI * 2); c.fill(); if (silhouette === 'general') { c.fillStyle = this.hero.accentColor; c.beginPath(); c.moveTo(-6, -21); c.lineTo(0, -29); c.lineTo(6, -21); c.fill() } }
-    c.fillStyle = PAL.ink; c.fillRect(-5, -14, 3, 1); c.fillRect(2, -14, 3, 1); c.beginPath(); c.arc(-2.8, -12.8, 0.7, 0, Math.PI * 2); c.arc(2.5, -12.8, 0.7, 0, Math.PI * 2); c.fill(); c.strokeStyle = PAL.ink; c.lineWidth = 5
-    if (silhouette === 'engineer') { c.beginPath(); c.moveTo(7, -1); c.lineTo(21, -4); c.stroke(); c.strokeStyle = this.hero.accentColor; c.lineWidth = 5; c.beginPath(); c.moveTo(12, -3); c.lineTo(21, -4); c.stroke(); c.fillStyle = this.hero.accentColor; c.fillRect(-6, -14, 13, 2); c.strokeStyle = PAL.ink; c.lineWidth = 2; c.strokeRect(11, -7, 10, 7) }
-    else { c.beginPath(); c.moveTo(-9, 1); c.lineTo(-28, -5); c.stroke(); c.strokeStyle = this.hero.accentColor; c.lineWidth = 2; c.beginPath(); c.moveTo(-9, 1); c.lineTo(-30, -6); c.stroke(); if (silhouette === 'swordsman') { c.beginPath(); c.moveTo(-30, -6); c.lineTo(-36, -8); c.stroke() } }
+    const c = this.ctx; const aimAngle = Math.atan2(this.aimY - HERO.y, this.aimX - HERO.x); const facing: -1 | 1 = Math.cos(aimAngle) < 0 ? -1 : 1
+    const battleScale = Math.max(.64, Math.min(.9, Number(this.hero.visualProfile.battle_scale ?? .78))); const scale = .86 * battleScale
+    const silhouette = this.hero.visualProfile.silhouette; const actionAim = this.heroAttackFrames > 0 ? this.heroAttackAngle : aimAngle
+    const localAim = Math.max(-.92, Math.min(.92, Math.atan2(Math.sin(actionAim), Math.abs(Math.cos(actionAim)))))
+    const swingProgress = this.heroAttackFrames > 0 ? 1 - this.heroAttackFrames / (silhouette === 'swordsman' ? 18 : 9) : 0
+    c.save(); c.translate(HERO.x, HERO.y); c.scale(facing * scale, scale); c.lineCap = 'round'; c.lineJoin = 'round'
+    c.fillStyle = 'rgba(0,0,0,.44)'; c.beginPath(); c.ellipse(0, 19, 18, 5, 0, 0, Math.PI * 2); c.fill()
+
+    if (silhouette === 'swordsman') {
+      c.fillStyle = 'rgba(214,229,228,.16)'; c.beginPath(); c.moveTo(-7, -7); c.quadraticCurveTo(-24, 1, -22, 22); c.lineTo(13, 17); c.lineTo(10, -7); c.closePath(); c.fill()
+      c.strokeStyle = this.hero.accentColor; c.lineWidth = 2; c.beginPath(); c.moveTo(-18, 15); c.quadraticCurveTo(3, 23, 25, 10); c.stroke()
+    } else if (silhouette === 'general') {
+      c.fillStyle = 'rgb(142,42,39)'; c.beginPath(); c.moveTo(-5, -8); c.quadraticCurveTo(25, 0, 25, 22); c.lineTo(2, 14); c.closePath(); c.fill()
+    } else {
+      c.fillStyle = 'rgba(43,141,155,.34)'; c.beginPath(); c.moveTo(-8, -6); c.lineTo(-24, 18); c.lineTo(7, 14); c.closePath(); c.fill()
+    }
+
+    c.strokeStyle = PAL.ink; c.lineWidth = 8; c.beginPath(); c.moveTo(-6, 7); c.lineTo(-8, 20); c.moveTo(6, 7); c.lineTo(8, 20); c.stroke()
+    c.strokeStyle = this.hero.accentColor; c.lineWidth = 3; c.beginPath(); c.moveTo(-6, 10); c.lineTo(-8, 20); c.moveTo(6, 10); c.lineTo(8, 20); c.stroke()
+    c.fillStyle = PAL.ink; this.roundRect(-12, -9, 24, 20, 5); c.fill(); c.fillStyle = this.hero.primaryColor; this.roundRect(-9.5, -7, 19, 16, 3); c.fill()
+    c.fillStyle = this.hero.accentColor; c.beginPath(); c.moveTo(-12, -8); c.lineTo(-21, -3); c.lineTo(-13, 5); c.lineTo(-8, 0); c.closePath(); c.fill(); c.beginPath(); c.moveTo(12, -8); c.lineTo(21, -3); c.lineTo(13, 5); c.lineTo(8, 0); c.closePath(); c.fill()
+    c.fillStyle = PAL.paper; c.beginPath(); c.moveTo(0, -5); c.lineTo(5, 1); c.lineTo(0, 8); c.lineTo(-5, 1); c.closePath(); c.fill(); c.strokeStyle = PAL.gold; c.lineWidth = 1.5; c.stroke()
+
+    c.fillStyle = 'rgb(224,183,140)'; c.beginPath(); c.arc(0, -16, 8, 0, Math.PI * 2); c.fill(); c.fillStyle = PAL.ink
+    if (silhouette === 'swordsman') {
+      c.beginPath(); c.arc(2, -20, 10, Math.PI, Math.PI * 2); c.fill(); c.beginPath(); c.moveTo(-7, -20); c.quadraticCurveTo(-18, -11, -16, 1); c.lineTo(-8, -8); c.closePath(); c.fill(); c.beginPath(); c.arc(8, -22, 4, 0, Math.PI * 2); c.fill()
+    } else {
+      c.beginPath(); c.arc(0, -20, 8, Math.PI, Math.PI * 2); c.fill(); c.beginPath(); c.arc(4, -26, silhouette === 'general' ? 6 : 4.5, 0, Math.PI * 2); c.fill()
+      if (silhouette === 'general') { c.fillStyle = this.hero.accentColor; c.beginPath(); c.moveTo(-7, -25); c.lineTo(0, -34); c.lineTo(7, -25); c.lineTo(4, -20); c.lineTo(-4, -20); c.closePath(); c.fill() }
+    }
+    c.fillStyle = PAL.ink; c.fillRect(-5.5, -17, 3.5, 1.3); c.fillRect(2.2, -17, 3.5, 1.3); c.beginPath(); c.arc(-3.2, -15, .8, 0, Math.PI * 2); c.arc(3.2, -15, .8, 0, Math.PI * 2); c.fill()
+
+    if (silhouette === 'swordsman') {
+      const eased = 1 - Math.pow(1 - swingProgress, 3); const weaponAngle = this.heroAttackFrames > 0 ? localAim - 1.15 + eased * 2.35 : localAim - .16
+      if (this.heroAttackFrames > 0) {
+        c.globalAlpha = .17 + Math.sin(Math.PI * swingProgress) * .22; c.strokeStyle = this.hero.accentColor; c.lineWidth = 12; c.beginPath(); c.arc(4, -1, 43, localAim - 1.28, localAim + .98); c.stroke()
+        c.globalAlpha = .82; c.strokeStyle = PAL.paper; c.lineWidth = 2; c.beginPath(); c.arc(4, -1, 43, localAim - 1.18, localAim + .88); c.stroke(); c.globalAlpha = 1
+      }
+      c.save(); c.translate(5, -2); c.rotate(weaponAngle); c.strokeStyle = PAL.ink; c.lineWidth = 8; c.beginPath(); c.moveTo(0, 0); c.lineTo(15, 0); c.stroke(); c.strokeStyle = this.hero.accentColor; c.lineWidth = 4; c.stroke()
+      c.strokeStyle = PAL.gold; c.lineWidth = 3; c.beginPath(); c.moveTo(12, -6); c.lineTo(12, 6); c.stroke(); c.strokeStyle = PAL.paper; c.lineWidth = 4; c.beginPath(); c.moveTo(15, 0); c.lineTo(49, 0); c.stroke(); c.strokeStyle = this.hero.accentColor; c.lineWidth = 1.5; c.beginPath(); c.moveTo(20, 0); c.lineTo(50, 0); c.stroke(); c.fillStyle = PAL.paper; c.beginPath(); c.moveTo(54, 0); c.lineTo(47, -4); c.lineTo(47, 4); c.closePath(); c.fill(); c.restore()
+    } else if (silhouette === 'engineer') {
+      const recoil = this.heroAttackFrames > 0 ? Math.sin(Math.PI * swingProgress) * 5 : 0; c.strokeStyle = PAL.ink; c.lineWidth = 8; c.beginPath(); c.moveTo(7, -1); c.lineTo(24 - recoil, -5); c.stroke(); c.strokeStyle = this.hero.accentColor; c.lineWidth = 5; c.stroke(); c.fillStyle = PAL.ink; this.roundRect(16 - recoil, -10, 18, 11, 3); c.fill(); c.fillStyle = this.hero.accentColor; this.roundRect(19 - recoil, -8, 14, 7, 2); c.fill(); c.fillStyle = PAL.paper; c.fillRect(30 - recoil, -6, 6, 3)
+    } else {
+      c.strokeStyle = PAL.ink; c.lineWidth = 7; c.beginPath(); c.moveTo(-8, 1); c.lineTo(-29, -6); c.stroke(); c.strokeStyle = this.hero.accentColor; c.lineWidth = 3; c.stroke(); c.strokeStyle = PAL.paper; c.lineWidth = 2; c.beginPath(); c.moveTo(-28, -7); c.lineTo(-42, -11); c.stroke(); c.fillStyle = this.hero.accentColor; c.beginPath(); c.moveTo(-43, -11); c.lineTo(-36, -15); c.lineTo(-38, -7); c.closePath(); c.fill()
+    }
     c.restore()
   }
   private drawEnemy(enemy: Enemy): void {
@@ -1123,27 +1192,32 @@ export class WangRongGame {
   }
   private drawWingmen(): void {
     this.wingmen.forEach((wing, index) => {
-      const c = this.ctx; const p = this.wingPos(wing, index); const partner = wing.partner; const role = partner.role
-      c.save(); c.translate(p.x, p.y); c.scale(.72, .72); c.lineCap = 'round'; c.lineJoin = 'round'
-      c.fillStyle = 'rgba(0,0,0,.45)'; c.beginPath(); c.ellipse(0, 17, 13, 4, 0, 0, Math.PI * 2); c.fill()
-      c.strokeStyle = PAL.ink; c.lineWidth = 7; c.beginPath(); c.moveTo(-5, 8); c.lineTo(-7, 18); c.moveTo(5, 8); c.lineTo(7, 18); c.stroke()
-      c.fillStyle = partner.color; c.beginPath(); c.moveTo(-10, -7); c.lineTo(10, -7); c.lineTo(13, 13); c.lineTo(0, 9); c.lineTo(-13, 13); c.closePath(); c.fill()
-      c.fillStyle = partner.accent; c.fillRect(-9, -3, 18, 4); c.fillStyle = PAL.paper; c.beginPath(); c.moveTo(0, -3); c.lineTo(4, 2); c.lineTo(0, 7); c.lineTo(-4, 2); c.closePath(); c.fill()
-      c.fillStyle = 'rgb(224,183,140)'; c.beginPath(); c.arc(0, -14, 7, 0, Math.PI * 2); c.fill(); c.fillStyle = PAL.ink; c.beginPath(); c.arc(0, -18, 7.5, Math.PI, Math.PI * 2); c.fill(); c.beginPath(); c.moveTo(-6, -18); c.lineTo(-11, -7); c.lineTo(-4, -11); c.fill()
-      c.fillStyle = PAL.ink; c.fillRect(-4, -14, 2, 1); c.fillRect(2, -14, 2, 1)
-      c.strokeStyle = partner.accent; c.fillStyle = partner.accent; c.lineWidth = 3
-      if (role.includes('射') || role.includes('弓')) { c.beginPath(); c.arc(17, 0, 10, -1.35, 1.35); c.stroke(); c.beginPath(); c.moveTo(19, -10); c.lineTo(19, 10); c.stroke() }
-      else if (role.includes('法') || role.includes('辅')) { c.beginPath(); c.moveTo(13, 9); c.lineTo(18, -14); c.stroke(); c.beginPath(); c.arc(19, -17, 4, 0, Math.PI * 2); c.fill() }
-      else if (role.includes('坦')) { this.roundRect(12, -7, 12, 20, 4); c.fill(); c.strokeStyle = PAL.paper; c.lineWidth = 1.5; c.stroke() }
-      else { c.beginPath(); c.moveTo(8, 3); c.lineTo(27, -8); c.stroke(); c.fillStyle = PAL.paper; c.beginPath(); c.moveTo(30, -10); c.lineTo(24, -9); c.lineTo(27, -4); c.fill() }
-      c.font = 'bold 11px "PingFang SC", sans-serif'; c.textAlign = 'center'; c.fillStyle = PAL.paper; c.shadowColor = PAL.ink; c.shadowBlur = 4; c.fillText(partner.name, 0, -30); c.restore()
+      const c = this.ctx; const p = this.wingPos(wing, index); const partner = wing.partner; const form = this.spiritForm(partner); const attacking = wing.cd < 5
+      c.save(); c.translate(p.x, p.y); c.scale(.78, .78); c.lineCap = 'round'; c.lineJoin = 'round'
+      c.fillStyle = 'rgba(0,0,0,.42)'; c.beginPath(); c.ellipse(0, 15, 17, 4.5, 0, 0, Math.PI * 2); c.fill()
+      c.globalAlpha = attacking ? .3 : .14; c.fillStyle = partner.accent; c.beginPath(); c.arc(0, -1, attacking ? 24 : 19, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1
+      if (form === 'bird') {
+        c.fillStyle = partner.color; c.beginPath(); c.moveTo(-2, 2); c.lineTo(-27, -10); c.lineTo(-17, 6); c.lineTo(-28, 12); c.lineTo(-5, 11); c.closePath(); c.fill(); c.beginPath(); c.moveTo(2, 2); c.lineTo(25, -12); c.lineTo(17, 6); c.lineTo(27, 11); c.lineTo(5, 11); c.closePath(); c.fill()
+        c.fillStyle = partner.accent; c.beginPath(); c.ellipse(1, 1, 10, 13, -.2, 0, Math.PI * 2); c.fill(); c.fillStyle = PAL.paper; c.beginPath(); c.moveTo(10, -3); c.lineTo(20, 1); c.lineTo(10, 4); c.closePath(); c.fill(); c.fillStyle = PAL.ink; c.beginPath(); c.arc(5, -5, 1.5, 0, Math.PI * 2); c.fill()
+      } else if (form === 'tortoise') {
+        c.fillStyle = partner.color; c.beginPath(); c.ellipse(0, 2, 19, 14, 0, Math.PI, Math.PI * 2); c.lineTo(18, 9); c.lineTo(-18, 9); c.closePath(); c.fill(); c.strokeStyle = partner.accent; c.lineWidth = 2; c.beginPath(); c.moveTo(-12, 0); c.lineTo(0, -9); c.lineTo(12, 0); c.lineTo(0, 9); c.closePath(); c.stroke(); c.fillStyle = partner.accent; c.beginPath(); c.arc(19, 4, 7, 0, Math.PI * 2); c.fill(); c.fillStyle = PAL.ink; c.beginPath(); c.arc(22, 2, 1.4, 0, Math.PI * 2); c.fill(); c.strokeStyle = PAL.ink; c.lineWidth = 5; c.beginPath(); c.moveTo(-11, 9); c.lineTo(-14, 15); c.moveTo(10, 9); c.lineTo(13, 15); c.stroke()
+      } else {
+        c.strokeStyle = partner.accent; c.lineWidth = form === 'fox' ? 7 : 5; c.beginPath(); c.moveTo(-13, 5); c.bezierCurveTo(-30, -2, -29, -17, -17, -18); c.stroke()
+        c.fillStyle = partner.color; c.beginPath(); c.ellipse(0, 5, 17, 11, 0, 0, Math.PI * 2); c.fill(); c.strokeStyle = PAL.ink; c.lineWidth = 6; c.beginPath(); c.moveTo(-7, 10); c.lineTo(-9, 17); c.moveTo(8, 10); c.lineTo(10, 17); c.stroke()
+        c.fillStyle = partner.accent; c.beginPath(); c.arc(14, -3, 10, 0, Math.PI * 2); c.fill(); c.beginPath(); c.moveTo(8, -10); c.lineTo(9, -23); c.lineTo(17, -12); c.closePath(); c.fill(); c.beginPath(); c.moveTo(16, -12); c.lineTo(22, -23); c.lineTo(24, -8); c.closePath(); c.fill()
+        if (form === 'deer') { c.strokeStyle = partner.accent; c.lineWidth = 2.5; c.beginPath(); c.moveTo(12, -11); c.lineTo(7, -24); c.lineTo(2, -29); c.moveTo(8, -21); c.lineTo(14, -27); c.moveTo(20, -11); c.lineTo(24, -24); c.lineTo(30, -29); c.moveTo(25, -21); c.lineTo(19, -27); c.stroke() }
+        if (form === 'hound') { c.fillStyle = partner.color; c.beginPath(); c.moveTo(9, -10); c.lineTo(4, -21); c.lineTo(16, -13); c.closePath(); c.fill() }
+        c.fillStyle = PAL.ink; c.beginPath(); c.arc(17, -5, 1.6, 0, Math.PI * 2); c.fill(); c.fillStyle = PAL.paper; c.beginPath(); c.moveTo(23, 0); c.lineTo(30, 3); c.lineTo(23, 5); c.closePath(); c.fill()
+      }
+      c.fillStyle = partner.accent; c.beginPath(); c.moveTo(-3, 0); c.lineTo(0, -4); c.lineTo(3, 0); c.lineTo(0, 4); c.closePath(); c.fill()
+      const name = this.spiritName(partner); c.font = 'bold 11px "PingFang SC", sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = PAL.ink; c.strokeText(name, 0, -31); c.fillStyle = PAL.paper; c.fillText(name, 0, -31); c.restore()
     })
   }
   private drawBolts(): void {
     const c = this.ctx; const skillColor = this.attackColor()
-    for (const b of this.bolts) { const angle = Math.atan2(b.vy, b.vx); const color = b.kind === 'skill' ? skillColor : b.kind === 'wingman' ? PAL.wing : PAL.jade; const s = Math.max(.55, b.r / (b.form === 0 ? 11 : b.form === 6 ? 8 : 4.5)); c.save(); c.translate(b.x, b.y); c.rotate(angle); c.scale(s, s); c.strokeStyle = color; c.fillStyle = color; c.lineWidth = 3
+    for (const b of this.bolts) { const angle = Math.atan2(b.vy, b.vx); const color = b.kind === 'skill' ? skillColor : b.kind === 'wingman' ? PAL.wing : PAL.jade; const s = Math.max(.55, b.r / (b.form === 0 ? 11 : b.form === 2 ? 24 : b.form === 6 ? 8 : 4.5)); c.save(); c.translate(b.x, b.y); c.rotate(angle); c.scale(s, s); c.strokeStyle = color; c.fillStyle = color; c.lineWidth = 3
       if (b.form === 0) { c.globalAlpha = .65; c.beginPath(); c.ellipse(0, 0, 15, 7, 0, -1.1, 1.1); c.stroke(); c.globalAlpha = 1; c.lineWidth = 1.5; c.strokeStyle = PAL.paper; c.stroke() }
-      else if (b.form === 2) { c.beginPath(); c.arc(0, 0, 10, -.9, .9); c.stroke(); c.strokeStyle = PAL.paper; c.lineWidth = 1.5; c.stroke(); }
+      else if (b.form === 2) { c.globalAlpha = .18; c.lineWidth = 15; c.beginPath(); c.arc(-5, 0, 28, -1.12, 1.12); c.stroke(); c.globalAlpha = .78; c.lineWidth = 7; c.stroke(); c.globalAlpha = 1; c.strokeStyle = PAL.paper; c.lineWidth = 2.2; c.beginPath(); c.arc(-5, 0, 30, -1.08, 1.08); c.stroke(); c.strokeStyle = color; c.lineWidth = 2; c.beginPath(); c.moveTo(7, -24); c.quadraticCurveTo(21, 0, 7, 24); c.stroke() }
       else if (b.form === 3) { c.beginPath(); c.moveTo(7, 0); c.lineTo(-6, -3); c.lineTo(-3, 3); c.closePath(); c.fill() }
       else if (b.form === 4) { c.beginPath(); c.arc(0, 0, 5, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.moveTo(-8, 0); c.lineTo(8, 0); c.stroke() }
       else if (b.form === 5) { c.beginPath(); c.moveTo(-8, 3); c.lineTo(-3, -3); c.lineTo(1, 3); c.lineTo(5, -3); c.lineTo(9, 0); c.stroke() }

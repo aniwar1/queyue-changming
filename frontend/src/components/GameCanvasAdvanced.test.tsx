@@ -89,7 +89,7 @@ describe('GameCanvasAdvanced boot flow', () => {
     })
 
     render(<GameCanvasAdvanced {...props} />)
-    expect(await screen.findByText('伙伴')).toBeInTheDocument()
+    expect((await screen.findAllByText('灵宠')).length).toBeGreaterThanOrEqual(2)
   })
 
   it('changes the boss indicator when health crosses into red rage', async () => {
