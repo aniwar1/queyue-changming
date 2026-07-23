@@ -71,7 +71,7 @@ export interface SkillChoiceView { id: string; track: SkillTrack; name: string; 
 export interface GameSnapshot {
   wave: number; stage: number; stageName: string; stagePhase: string; level: number; xp: number; nextXp: number
   choices: SkillChoiceView[]; score: number; kills: number; crystalHp: number; crystalMax: number; ultFrac: number
-  status: Status; seconds: number; barrierHp: number; barrierMax: number; barrierActive: boolean; wingmen: number; partnerNames: string[]; bossAlive: number
+  status: Status; seconds: number; barrierHp: number; barrierMax: number; barrierActive: boolean; wingmen: number; spiritLevel: number; partnerNames: string[]; bossAlive: number
   bossRaging: boolean; bossName: string; bossHpFrac: number; eliteAlive: number
   attackFormName: string; attackFormLevel: number; attackFormNext: string
   ultimateFormName: string; ultimateFormLevel: number; ultimateFormNext: string; nextMilestoneIn: number
@@ -185,6 +185,7 @@ export class WangRongGame {
   private affinity = new Map<SkillTrack, number>()
   private attackFormLevels = new Map<number, number>()
   private ultimateFormLevels = new Map<number, number>()
+  private spiritLevel = 0
   private firing = false
   private heroAttackFrames = 0
   private heroAttackAngle = 0
@@ -263,7 +264,7 @@ export class WangRongGame {
       score: this.score, kills: this.kills, crystalHp: Math.max(0, Math.ceil(this.crystalHp)), crystalMax: this.crystalMax,
       ultFrac: Math.min(1, 1 - this.ultTimer / this.ultCd()), status: this.status, seconds: Math.floor(this.playFrames / 60),
       barrierHp: Math.max(0, Math.ceil(this.barrierHp)), barrierMax: Math.max(0, Math.ceil(this.barrierMax)),
-      barrierActive: this.barrierHp > 0, wingmen: this.wingmen.length, partnerNames: this.wingmen.map((wing) => this.spiritName(wing.partner)), bossAlive: bosses.length,
+      barrierActive: this.barrierHp > 0, wingmen: this.wingmen.length, spiritLevel: this.spiritLevel, partnerNames: this.wingmen.map((wing) => this.spiritName(wing.partner)), bossAlive: bosses.length,
       bossRaging: bosses.some((enemy) => enemy.raging), bossName: leadBoss?.name ?? '', bossHpFrac: leadBoss ? Math.max(0, leadBoss.hp / leadBoss.maxHp) : 0,
       eliteAlive: this.enemies.filter((enemy) => enemy.elite && enemy.hp > 0).length,
       attackFormName: this.stats.attackForm === 2 ? '裂空剑罡' : attackMode?.name ?? `形态 ${this.stats.attackForm}`, attackFormLevel: attackLevel, attackFormNext: this.attackUpgradeText(this.stats.attackForm, attackLevel + 1),
@@ -278,6 +279,7 @@ export class WangRongGame {
     if (!skill) return
     this.acquired.add(skill.id)
     this.affinity.set(skill.track, (this.affinity.get(skill.track) ?? 0) + 1)
+    if (skill.effects.some((effect) => effect.key === 'addWingman') || this.hasSpiritUpgrade(skill)) this.advanceSpiritTrack(skill)
     for (const effect of skill.effects) this.applyEffect(effect.key, effect.value)
     this.pushCallout(this.choiceView(skill).name, PAL.gold)
     this.choices = []; this.status = 'playing'
@@ -300,6 +302,7 @@ export class WangRongGame {
     this.crystalHp = this.crystalMax
     this.attackFormLevels.clear(); this.ultimateFormLevels.clear()
     this.attackFormLevels.set(this.stats.attackForm, 1); this.ultimateFormLevels.set(this.stats.ultForm, 1)
+    this.spiritLevel = 0
     this.nextXp = this.xpRequirement(this.level)
     this.barrierUnlocked = false; this.barrierHp = 0; this.barrierMax = 0; this.barrierTimer = 0; this.barrierDuration = 900
     this.barrierCooldown = 0; this.barrierCooldownBase = 540; this.barrierThorns = 4; this.barrierRegen = 0; this.barrierSlow = 0
@@ -568,11 +571,14 @@ export class WangRongGame {
     }
   }
   private equipAttackForm(form: number): void {
+    const sourceForm = this.stats.attackForm
+    const sourceLevel = this.attackFormLevels.get(sourceForm) ?? 1
     const previousLevel = this.attackFormLevels.get(form) ?? 0
-    const level = previousLevel + 1
+    const switching = form !== sourceForm
+    const level = switching ? Math.max(1, sourceLevel, previousLevel) : previousLevel + 1
     this.stats.attackForm = form; this.attackFormLevels.set(form, level)
     if (previousLevel === 0) this.grantAttackLegacy(form)
-    else this.grantAttackUpgrade(form, level)
+    else if (!switching) this.grantAttackUpgrade(form, level)
     this.pushCallout(`${this.config.attackModes.find((item) => item.id === form)?.name ?? '攻击形态'} Lv.${level}`, this.attackColor())
   }
   private grantAttackLegacy(form: number): void {
@@ -604,11 +610,14 @@ export class WangRongGame {
     }
   }
   private equipUltimateForm(form: number): void {
+    const sourceForm = this.stats.ultForm
+    const sourceLevel = this.ultimateFormLevels.get(sourceForm) ?? 1
     const previousLevel = this.ultimateFormLevels.get(form) ?? 0
-    const level = previousLevel + 1
+    const switching = form !== sourceForm
+    const level = switching ? Math.max(1, sourceLevel, previousLevel) : previousLevel + 1
     this.stats.ultForm = form; this.ultimateFormLevels.set(form, level)
     if (previousLevel === 0) this.grantUltimateLegacy(form)
-    else this.grantUltimateUpgrade(form, level)
+    else if (!switching) this.grantUltimateUpgrade(form, level)
     const def = this.config.ultimateForms.find((item) => item.id === form)
     this.pushCallout(`${def?.shortName ?? def?.name ?? '剑阵'} Lv.${level}`, def?.color ?? PAL.gold)
   }
@@ -652,23 +661,35 @@ export class WangRongGame {
     const attack = skill.effects.find((effect) => effect.key === 'attackForm')
     if (attack) {
       const known = this.attackFormLevels.get(attack.value) ?? 0
-      const action = known ? (attack.value === this.stats.attackForm ? '强化当前形态' : '切换并强化已解锁形态') : '解锁形态，永久保留传承加成'
-      return { id: skill.id, track: skill.track, name: skill.name, desc: `${action}；${this.attackUpgradeText(attack.value, Math.max(2, known + 1))}` }
+      const current = attack.value === this.stats.attackForm
+      const level = current ? Math.max(1, known) + 1 : Math.max(1, known, this.attackFormLevels.get(this.stats.attackForm) ?? 1)
+      const action = current ? '强化当前形态' : known ? `切换形态，自动继承 Lv.${level}` : `解锁形态并自动继承 Lv.${level}`
+      const detail = current ? this.attackUpgradeText(attack.value, level) : known ? '等级不会回退' : '永久保留传承加成'
+      return { id: skill.id, track: skill.track, name: skill.name, desc: `${action}；${detail}` }
     }
     const ultimate = skill.effects.find((effect) => effect.key === 'ultForm')
     if (ultimate) {
       const known = this.ultimateFormLevels.get(ultimate.value) ?? 0
-      const action = known ? (ultimate.value === this.stats.ultForm ? '强化当前大招' : '切换并强化已解锁大招') : '解锁大招，永久保留传承加成'
-      return { id: skill.id, track: skill.track, name: skill.name, desc: `${action}；${this.ultimateUpgradeText(ultimate.value, Math.max(2, known + 1))}` }
+      const current = ultimate.value === this.stats.ultForm
+      const level = current ? Math.max(1, known) + 1 : Math.max(1, known, this.ultimateFormLevels.get(this.stats.ultForm) ?? 1)
+      const action = current ? '强化当前大招' : known ? `切换大招，自动继承 Lv.${level}` : `解锁大招并自动继承 Lv.${level}`
+      const detail = current ? this.ultimateUpgradeText(ultimate.value, level) : known ? '等级不会回退' : '永久保留传承加成'
+      return { id: skill.id, track: skill.track, name: skill.name, desc: `${action}；${detail}` }
     }
     if (skill.track === 'wingman') {
       const effects = new Set(skill.effects.map((effect) => effect.key))
-      if (effects.has('addWingman')) return { id: skill.id, track: skill.track, name: skill.effects.find((effect) => effect.key === 'addWingman')!.value > 1 ? '双灵契约' : '灵宠契约', desc: '召来灵宠守在身侧，自动追击迫近的敌人。' }
-      if (effects.has('wingmanDamage')) return { id: skill.id, track: skill.track, name: '兽魂淬炼', desc: '灵宠攻击威力提升，并继承现有灵宠阵列。' }
-      if (effects.has('wingmanRate')) return { id: skill.id, track: skill.track, name: '灵息相通', desc: '灵宠出手更频密，与主人协同追击。' }
-      if (effects.has('wingmanRange')) return { id: skill.id, track: skill.track, name: '巡猎本能', desc: '灵宠更早锁定远处敌人。' }
-      if (effects.has('wingmanPierce')) return { id: skill.id, track: skill.track, name: '破阵灵爪', desc: '灵宠攻击获得额外穿透。' }
-      if (effects.has('wingmanSplash')) return { id: skill.id, track: skill.track, name: '灵焰迸发', desc: '灵宠命中后波及附近敌人。' }
+      const nextLevel = Math.max(1, this.spiritLevel + 1)
+      if (effects.has('addWingman')) {
+        const count = skill.effects.find((effect) => effect.key === 'addWingman')!.value
+        const inheritedLevel = this.wingmen.length ? this.spiritLevel + (this.hasSpiritUpgrade(skill) ? 1 : 0) : 1
+        const desc = this.wingmen.length ? `新增灵宠继承当前 Lv.${inheritedLevel} 和全部灵宠强化。` : '召来 Lv.1 灵宠守在身侧，自动追击迫近的敌人。'
+        return { id: skill.id, track: skill.track, name: count > 1 ? '双灵契约' : '灵宠契约', desc }
+      }
+      if (effects.has('wingmanDamage')) return { id: skill.id, track: skill.track, name: '兽魂淬炼', desc: `灵宠阵列升至 Lv.${nextLevel}，攻击威力提升。` }
+      if (effects.has('wingmanRate')) return { id: skill.id, track: skill.track, name: '灵息相通', desc: `灵宠阵列升至 Lv.${nextLevel}，出手更频密。` }
+      if (effects.has('wingmanRange')) return { id: skill.id, track: skill.track, name: '巡猎本能', desc: `灵宠阵列升至 Lv.${nextLevel}，更早锁定远处敌人。` }
+      if (effects.has('wingmanPierce')) return { id: skill.id, track: skill.track, name: '破阵灵爪', desc: `灵宠阵列升至 Lv.${nextLevel}，攻击获得额外穿透。` }
+      if (effects.has('wingmanSplash')) return { id: skill.id, track: skill.track, name: '灵焰迸发', desc: `灵宠阵列升至 Lv.${nextLevel}，命中后波及附近敌人。` }
     }
     return { id: skill.id, track: skill.track, name: skill.name, desc: skill.desc }
   }
@@ -677,6 +698,7 @@ export class WangRongGame {
     else this.barrierHp = Math.min(this.barrierMax, this.barrierHp + 30)
   }
   private addWingmen(count: number): void {
+    if (count > 0) this.spiritLevel = Math.max(1, this.spiritLevel)
     const target = Math.min(8, this.wingmen.length + count)
     while (this.wingmen.length < target) {
       const used = new Set(this.wingmen.map((wing) => wing.partner.id))
@@ -685,6 +707,16 @@ export class WangRongGame {
       this.wingmen.push({ cd: 12 + this.wingmen.length * 6, partner })
       this.pushCallout(`契约 ${this.spiritName(partner)}`, partner.accent)
     }
+  }
+
+  private hasSpiritUpgrade(skill: SkillDef): boolean {
+    return skill.effects.some((effect) => ['wingmanDamage', 'wingmanRate', 'wingmanRange', 'wingmanPierce', 'wingmanSplash'].includes(effect.key))
+  }
+
+  private advanceSpiritTrack(skill: SkillDef): void {
+    const addsPet = skill.effects.some((effect) => effect.key === 'addWingman')
+    if (this.wingmen.length === 0) { this.spiritLevel = 1; return }
+    if (!addsPet || this.hasSpiritUpgrade(skill)) this.spiritLevel++
   }
 
   private spiritName(partner: PartnerDef): string {

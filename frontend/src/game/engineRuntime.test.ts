@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ELITE_AFFIX_POOL, WangRongGame } from './engineRuntime'
 import { gameConfigFixture, heroFixture } from '../test/gameConfigFixture'
-import type { GameConfig, MonsterDef } from './runtimeConfig'
+import type { GameConfig, MonsterDef, SkillDef } from './runtimeConfig'
 
 const config: GameConfig = {
   ...gameConfigFixture,
@@ -110,6 +110,48 @@ describe('data-driven attack forms', () => {
     game.applyEffect('attackForm', 3)
     expect(game.stats.multishot).toBe(firstScatterCount + 1)
     expect(game.snapshot()).toMatchObject({ attackFormName: '形态3', attackFormLevel: 2 })
+  })
+
+  it('inherits projectile and ultimate route levels when switching forms', () => {
+    const game = createGame() as any
+    game.applyEffect('attackForm', 0)
+    game.applyEffect('attackForm', 0)
+    expect(game.snapshot().attackFormLevel).toBe(3)
+    expect(game.choiceView(config.skills.find((skill) => skill.id === 'arrow-homing')!).desc).toContain('自动继承 Lv.3')
+    game.applyEffect('attackForm', 1)
+    expect(game.snapshot()).toMatchObject({ attackFormName: '形态1', attackFormLevel: 3 })
+    game.applyEffect('attackForm', 1)
+    game.applyEffect('attackForm', 0)
+    expect(game.snapshot()).toMatchObject({ attackFormName: '形态0', attackFormLevel: 4 })
+
+    game.applyEffect('ultForm', 0)
+    game.applyEffect('ultForm', 0)
+    expect(game.snapshot().ultimateFormLevel).toBe(3)
+    expect(game.choiceView(config.skills.find((skill) => skill.id === 'ult-frost')!).desc).toContain('自动继承 Lv.3')
+    game.applyEffect('ultForm', 4)
+    expect(game.snapshot()).toMatchObject({ ultimateFormName: '阵4', ultimateFormLevel: 3 })
+    game.applyEffect('ultForm', 4)
+    game.applyEffect('ultForm', 0)
+    expect(game.snapshot()).toMatchObject({ ultimateFormName: '阵0', ultimateFormLevel: 4 })
+  })
+
+  it('keeps one shared spirit level when another pet joins the formation', () => {
+    const game = createGame() as any
+    const recruit = config.skills.find((skill) => skill.id === 'wing-recruit')!
+    const strengthen = config.skills.find((skill) => skill.id === 'wing-damage')!
+
+    game.status = 'choosing'; game.choices = [recruit]; game.selectSkill(recruit.id)
+    game.status = 'choosing'; game.choices = [strengthen]; game.selectSkill(strengthen.id)
+    expect(game.snapshot()).toMatchObject({ wingmen: 1, spiritLevel: 2 })
+
+    game.status = 'choosing'; game.choices = [recruit]
+    expect(game.choiceView(recruit).desc).toContain('继承当前 Lv.2')
+    game.selectSkill(recruit.id)
+    expect(game.snapshot()).toMatchObject({ wingmen: 2, spiritLevel: 2 })
+
+    const sharedUpgrade: SkillDef = { id: 'shared-pet-power', track: 'boss', name: '同心破阵', desc: '', effects: [{ key: 'wingmanDamage', value: 1 }, { key: 'bossDamage', value: .05 }] }
+    game.status = 'choosing'; game.choices = [sharedUpgrade]; game.selectSkill(sharedUpgrade.id)
+    expect(game.snapshot()).toMatchObject({ wingmen: 2, spiritLevel: 3 })
   })
 
   it('gives ultimate forms distinct mechanics and improves their profile by form level', () => {

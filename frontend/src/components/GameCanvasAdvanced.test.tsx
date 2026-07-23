@@ -22,6 +22,8 @@ const snapshot = {
   ultFrac: 1,
   choices: [],
   wingmen: 0,
+  spiritLevel: 0,
+  partnerNames: [],
   barrierHp: 0,
   barrierMax: 0,
   bossAlive: 0,
@@ -54,7 +56,7 @@ describe('GameCanvasAdvanced boot flow', () => {
     start.mockClear()
     destroy.mockClear()
     MockWangRongGame.mockClear()
-    Object.assign(snapshot, { status: 'playing', choices: [], bossAlive: 0, bossRaging: false, bossName: '', bossHpFrac: 0, eliteAlive: 0 })
+    Object.assign(snapshot, { level: 1, status: 'playing', choices: [], wingmen: 0, spiritLevel: 0, partnerNames: [], bossAlive: 0, bossRaging: false, bossName: '', bossHpFrac: 0, eliteAlive: 0 })
   })
 
   it('confirms that the battlefield is ready after the engine starts', async () => {
@@ -101,8 +103,16 @@ describe('GameCanvasAdvanced boot flow', () => {
 
     render(<GameCanvasAdvanced {...props} />)
     expect(await screen.findByText('三轨进阶')).toBeInTheDocument()
-    expect(screen.getByText(/可以强化当前形态/)).toBeInTheDocument()
+    expect(screen.getByText(/自动继承当前路线等级/)).toBeInTheDocument()
     expect(screen.getByText(/Lv\.2/)).toBeInTheDocument()
+  })
+
+  it('shows the shared level inherited by every spirit pet', async () => {
+    Object.assign(snapshot, { wingmen: 2, spiritLevel: 3, partnerNames: ['曜·焰牙', '苏·青鸢'] })
+
+    render(<GameCanvasAdvanced {...props} />)
+    expect(await screen.findByText('灵宠 Lv.3')).toBeInTheDocument()
+    expect(screen.getByText(/等2灵/)).toBeInTheDocument()
   })
 
   it('changes the boss indicator when health crosses into red rage', async () => {

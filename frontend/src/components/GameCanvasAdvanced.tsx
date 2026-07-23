@@ -75,7 +75,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
           <span className="asset-ultimate">剑阵 · {snap?.ultimateFormName ?? '归宗'} Lv.{snap?.ultimateFormLevel ?? 1}</span>
           <div className={`spirit-roster ${spiritNames.length ? 'is-awake' : ''}`} title={spiritNames.join('、')}>
             <SpiritSigil count={spiritNames.length} />
-            <span><small>灵宠</small><b>{spiritNames[0] ? `${spiritNames[0]}${spiritNames.length > 1 ? ` 等${spiritNames.length}灵` : ''}` : '契约未启'}</b></span>
+            <span><small>{spiritNames.length ? `灵宠 Lv.${snap?.spiritLevel ?? 1}` : '灵宠'}</small><b>{spiritNames[0] ? `${spiritNames[0]}${spiritNames.length > 1 ? ` 等${spiritNames.length}灵` : ''}` : '契约未启'}</b></span>
           </div>
           <span>距三轨专精 {snap?.nextMilestoneIn ?? 2} 级</span>
         </div>
@@ -97,7 +97,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
             <div className="panel skill-panel">
               <p className="panel-kicker">{snap.level % 3 === 0 ? `第 ${snap.level} 级 · 三轨专精` : '等级提升'}</p>
               <h2>{snap.level % 3 === 0 ? '三轨进阶' : '选择升级'}</h2>
-              <p className="sub">{snap.level % 3 === 0 ? '固定出现子弹、大招、灵宠三条路线；可以强化当前形态，也可以在后续节点解锁新形态。' : '选一个，立即生效。每 3 级会进入一次三轨专精。'}</p>
+              <p className="sub">{snap.level % 3 === 0 ? '固定出现子弹、大招、灵宠三条路线；切换形态或新增灵宠时，会自动继承当前路线等级。' : '选一个，立即生效。每 3 级会进入一次三轨专精。'}</p>
               <div className="skill-options">
                 {snap.choices.map((choice) => (
                   <button key={choice.id} className={`skill-card skill-${choice.track}`} onClick={() => gameRef.current?.selectSkill(choice.id)}>
