@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ELITE_AFFIX_POOL, WangRongGame } from './engineRuntime'
+import { ELITE_AFFIX_POOL, isCreatureVisualForm, WangRongGame } from './engineRuntime'
 import { gameConfigFixture, heroFixture } from '../test/gameConfigFixture'
 import type { GameConfig, MonsterDef, SkillDef } from './runtimeConfig'
 
@@ -26,10 +26,10 @@ const config: GameConfig = {
   ],
 }
 
-function createGame(gameConfig: GameConfig = config): WangRongGame {
+function createGame(gameConfig: GameConfig = config, hero = heroFixture): WangRongGame {
   const canvas = document.createElement('canvas')
   vi.spyOn(canvas, 'getContext').mockReturnValue({} as CanvasRenderingContext2D)
-  return new WangRongGame(canvas, { onState: vi.fn() }, { config: gameConfig, hero: heroFixture, audio: null })
+  return new WangRongGame(canvas, { onState: vi.fn() }, { config: gameConfig, hero, audio: null })
 }
 
 function monster(overrides: Partial<MonsterDef> = {}): MonsterDef {
@@ -177,7 +177,7 @@ describe('data-driven attack forms', () => {
       game.stats.attackForm = form
       game.fireAttack()
       if (form === 8) {
-        expect(game.traces).toHaveLength(1)
+        expect(game.traces).toHaveLength(0)
         expect(game.bolts).toHaveLength(0)
       } else {
         expect(game.bolts.length).toBeGreaterThan(0)
@@ -217,14 +217,54 @@ describe('data-driven attack forms', () => {
   })
 
   it('turns the swordsman projectile into a slow wide sword arc and starts a swing animation', () => {
-    const game = createGame() as any
-    game.stats.attackForm = 2
+    const swordsman = gameConfigFixture.heroes.find((hero) => hero.attackKind === 'sword')!
+    const game = createGame(config, swordsman) as any
     game.fireAttack()
     const swordArc = game.bolts[0]
     expect(Math.hypot(swordArc.vx, swordArc.vy)).toBeLessThanOrEqual(8)
     expect(swordArc.r).toBeGreaterThanOrEqual(16)
+    expect(swordArc.pierce).toBe(3)
     expect(game.heroAttackFrames).toBeGreaterThan(0)
     expect(game.snapshot().attackFormName).toBe('裂空剑罡')
+  })
+
+  it('treats a continuous laser pierce stat as lightning-chain transfers', () => {
+    const engineer = gameConfigFixture.heroes.find((hero) => hero.attackKind === 'laser')!
+    const game = createGame(config, engineer) as any
+    const first = game.makeEnemy(monster({ id: 'first' }), 360, [])
+    const chained = game.makeEnemy(monster({ id: 'chained' }), 360, [])
+    const untouched = game.makeEnemy(monster({ id: 'untouched' }), 360, [])
+    first.x = 300; chained.x = 430; untouched.x = 700
+    game.enemies = [first, chained, untouched]
+    game.aimX = 1100; game.aimY = 360
+
+    game.fireAttack()
+
+    expect(game.stats.boltPierce).toBe(1)
+    expect(first.hp).toBeLessThan(first.maxHp)
+    expect(chained.hp).toBeLessThan(chained.maxHp)
+    expect(untouched.hp).toBe(untouched.maxHp)
+    expect(game.bolts).toHaveLength(0)
+  })
+
+  it('uses attack speed to shorten continuous-laser damage intervals', () => {
+    const engineer = gameConfigFixture.heroes.find((hero) => hero.attackKind === 'laser')!
+    const normal = createGame(config, engineer) as any
+    const faster = createGame(config, engineer) as any
+    const normalTick = vi.spyOn(normal, 'fireLaser')
+    const fasterTick = vi.spyOn(faster, 'fireLaser')
+    normal.firing = true; faster.firing = true
+    faster.applyEffect('fireRate', .5)
+
+    for (let frame = 0; frame < 7; frame++) {
+      normal.update()
+      faster.update()
+    }
+
+    expect(normal.fireCd()).toBe(11)
+    expect(faster.fireCd()).toBe(6)
+    expect(normalTick).toHaveBeenCalledTimes(1)
+    expect(fasterTick).toHaveBeenCalledTimes(2)
   })
 
   it('keeps sword qi moving forward and removes it after it leaves the battlefield', () => {
@@ -296,6 +336,11 @@ describe('data-driven attack forms', () => {
     vi.restoreAllMocks()
   })
 
+  it('renders the first-stage boss as a creature instead of a human warlord', () => {
+    expect(isCreatureVisualForm('moon_beast')).toBe(true)
+    expect(isCreatureVisualForm('crimson_warlord')).toBe(false)
+  })
+
   it('assigns teleporting, irregular and ranged movement to different monster families', () => {
     const game = createGame() as any
     expect(game.makeEnemy(monster({ id: 'shadow_runner' }), undefined, []).behavior).toBe('teleport')
@@ -310,6 +355,22 @@ describe('data-driven attack forms', () => {
     game.updateEnemyBolts()
     expect(game.bolts).toHaveLength(0)
     expect(game.enemyBolts).toHaveLength(0)
+  })
+
+  it('spends sword-qi pierce on hostile projectiles before consuming the sword qi', () => {
+    const game = createGame() as any
+    game.bolts = [{ x: 500, y: 300, vx: 0, vy: 0, baseVx: 0, baseVy: 0, r: 24, dmg: 10, pierce: 3, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 2, age: 0, phase: 0, hitIds: new Set() }]
+    game.enemyBolts = Array.from({ length: 3 }, (_, ownerUid) => ({ x: 500, y: 300, vx: 0, vy: 0, r: 7, dmg: 5, age: 0, color: 'rgb(200,40,40)', ownerUid }))
+
+    game.updateEnemyBolts()
+    expect(game.enemyBolts).toHaveLength(0)
+    expect(game.bolts).toHaveLength(1)
+    expect(game.bolts[0].pierce).toBe(0)
+
+    game.enemyBolts = [{ x: 500, y: 300, vx: 0, vy: 0, r: 7, dmg: 5, age: 0, color: 'rgb(200,40,40)', ownerUid: 4 }]
+    game.updateEnemyBolts()
+    expect(game.enemyBolts).toHaveLength(0)
+    expect(game.bolts).toHaveLength(0)
   })
 
   it('resolves deaths once after updating a projectile batch', () => {

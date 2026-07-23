@@ -4,10 +4,10 @@ import homeHeroesArt from './assets/home-heroes-3d-v1.webp'
 import heroPeiLingxiaoArt from './assets/hero-peilingxiao-3d-v2.webp'
 import heroShenYaoArt from './assets/hero-shenyao-3d-v2.webp'
 import heroWangRongrongArt from './assets/hero-wangrongrong-3d-v2.webp'
-import prologueBloodReportArt from './assets/prologue-queyue-01-blood-report-v3.webp'
-import prologueInwardLockArt from './assets/prologue-queyue-02-inward-lock-v3.webp'
-import prologueNoRetreatArt from './assets/prologue-queyue-03-no-retreat-v3.webp'
-import prologueOpenGateArt from './assets/prologue-queyue-04-open-gate-v3.webp'
+import prologueHiddenKeyArt from './assets/prologue-queyue-01-hidden-key-v4.webp'
+import prologueDrainingSealArt from './assets/prologue-queyue-02-draining-seal-v4.webp'
+import prologueSevenBreathsArt from './assets/prologue-queyue-03-seven-breaths-v4.webp'
+import prologueGateClosedArt from './assets/prologue-queyue-04-gate-closed-v4.webp'
 import GameCanvas from './components/GameCanvasAdvanced'
 import { GameAudio } from './game/audio'
 import { fetchGameConfig, type GameConfig, type HeroDef } from './game/runtimeConfig'
@@ -17,35 +17,35 @@ type Screen = 'menu' | 'prologue' | 'heroes' | 'play'
 const PROLOGUE_PANELS = [
   {
     marker: '壹',
-    kicker: '第三更 · 北门',
-    title: '最后一骑，没有带回援军',
-    copy: '第三更，北门只回来一匹战马。斥候伏在鞍上，背后插着十七支熄灭的烽箭。守将掰开他攥死的手，掌心压着四个血字：诸城已陷。山下随即响起战鼓，城砖上的积灰一层层往下落。',
-    visualAlt: '暴雨中的北门内，死去的斥候伏在战马上，守将从他手中取出血报',
-    image: prologueBloodReportArt,
+    kicker: '第三更 · 归骑',
+    title: '敌人把钥匙，送进了城',
+    copy: '最后一名斥候倒在马背上。守门人读完血报，才看见他背后的黑钉。敌军没有追杀这匹马，而是故意放它穿过北门。血报只有一句：破月钉入城，月门自开。',
+    visualAlt: '雨夜北门前，斥候伏在战马上，背后钉着敌军故意送入城的破月钉',
+    image: prologueHiddenKeyArt,
   },
   {
     marker: '贰',
-    kicker: '子时 · 阵眼',
-    title: '月门锁住的，是城里的东西',
-    copy: '守门人用残手扣住阵眼，第一枚符钉仍向城内迸出，钉穿了身后的石阶。他扯断铁链，朝众人喊：都退开！这道门不是挡外敌的。门缝里，一轮银光缓缓转动，封了三百年的东西正在里面推门。',
-    visualAlt: '守门人扯住铁链示警，符钉从青铜月门向城内迸出',
-    image: prologueInwardLockArt,
+    kicker: '第三更一刻 · 识局',
+    title: '门上的月光，正在流向那枚钉',
+    copy: '黑钉一落地，月门便裂开第一道缝。守门人终于明白：破月钉不是攻城的兵器，而是藏在活人身上的钥匙。它若留在城内，封印将在一炷香内被抽空；要关住门，只能把它送回城外。',
+    visualAlt: '唯一一枚破月钉立在石台上，月门的封印沿着一道月光流入钉中',
+    image: prologueDrainingSealArt,
   },
   {
     marker: '叁',
-    kicker: '子时一刻 · 断路',
-    title: '三个人，先断了自己的退路',
-    copy: '王荣荣一刀斩断吊桥绞索，把自己留在门外；沈曜摘下护心镜，将心核扣进炮膛；裴凌霄以剑锋在门槛前划下一线。城守追问姓名。王荣荣没有回头：等活下来，再写。',
-    visualAlt: '王荣荣斩断绞索，沈曜装填心核，裴凌霄在门槛前划出剑痕',
-    image: prologueNoRetreatArt,
+    kicker: '第三更二刻 · 定计',
+    title: '三个人，把同一件事做完',
+    copy: '王荣荣裹起破月钉，负责把钥匙带走；沈曜把炮口压低，只轰开一人宽的门缝；裴凌霄守在绞索旁，等他们出城便断索落闸。没有争辩，也没有誓词。沈曜只问：开多久？裴凌霄答：七息。',
+    visualAlt: '王荣荣包起破月钉，沈曜调整炮口，裴凌霄握住落闸绞索',
+    image: prologueSevenBreathsArt,
   },
   {
     marker: '肆',
-    kicker: '子时三刻 · 开门',
-    title: '他们开门，不是为了逃',
-    copy: '王荣荣踢开城门，沈曜的第一炮击穿雨幕，裴凌霄的剑气贴地横过三百步。守军原以为三人要突围，直到他们在门外停下，背对城墙，迎向整片妖潮。后来军报只写了八个字：城门未失，战至天明。',
-    visualAlt: '三位守将停在敞开的城门外，背对城墙迎击整片妖潮',
-    image: prologueOpenGateArt,
+    kicker: '第三更三刻 · 门外',
+    title: '第七息，北门在他们身后合拢',
+    copy: '门只开了七息。破月钉离城，月门的裂缝随即熄灭；绞索断下，千斤门闸贴着三人的背合拢。山下的妖火调转方向，全部朝他们压来。城里安全了，三个人还没有。',
+    visualAlt: '北门在三人身后合拢，破月钉把远处的妖潮全部引向他们',
+    image: prologueGateClosedArt,
   },
 ] as const
 
@@ -62,11 +62,11 @@ const HERO_NARRATIVE: Record<HeroDef['attackKind'], { title: string; description
   },
   laser: {
     title: '曜塔燃心者',
-    description: '他把余生铸进炮膛，只求让黎明比妖潮先抵达城头。曜光落处，黑暗会被钉成一线。',
+    description: '他以曜光持续锁住阵线；攻击速度决定伤害频率，光束命中后可向附近敌人传导 1 次。',
   },
   sword: {
     title: '凌云听雪客',
-    description: '他的剑很慢，出鞘前也没有第二声。锋芒走完时，路上的敌人才知道那一剑有多宽。',
+    description: '他推出缓慢而宽阔的剑罡；初始穿透 3 次，穿透也可用于抵消敌方弹丸。',
   },
 }
 
@@ -121,7 +121,7 @@ export default function App() {
             <h1 className="wordmark">王荣荣耀</h1>
           </div>
         </div>
-        <p className="tagline">援军已绝，北门今夜不能失。</p>
+        <p className="tagline">北门未破，钥匙却已入城。</p>
         {screen !== 'menu' && (
           <div className="masthead-actions">
             {audioRef.current && (
@@ -165,7 +165,7 @@ function MissionBrief({ ready, error, onRetry, onPlay }: { ready: boolean; error
         <p className="mission-kicker">卷一 · 却月</p>
         <h2 id="mission-title">却月长明</h2>
         <p className="mission-lead">
-          十七城尽陷，月门封印正在崩裂。守住北门的人，只剩三个。
+          敌军没有破门，却把开门的钥匙送进了北门。守城的人，只剩三个。
         </p>
         <div className="launch-row">
           {error ? (
@@ -196,7 +196,7 @@ function OpeningComic({ onComplete, onExit }: { onComplete: () => void; onExit: 
         <div>
           <p className="mission-kicker">序章 · 景曜三十一年</p>
           <h2 id="prologue-title">朔月围城</h2>
-          <p>北门只回来一匹战马。援军没到，山下的鼓声已经响了。</p>
+          <p>最后一名斥候回来了。敌人想送进城的，却不是他。</p>
         </div>
         <div className="prologue-actions">
           <button type="button" className="prologue-skip" aria-label="封卷返回首页" onClick={onExit}>
@@ -271,7 +271,7 @@ function HeroSelect({ heroes, onSelect, onReplay }: { heroes: HeroDef[]; onSelec
           <button type="button" className="story-replay" onClick={onReplay}><BookOpen size={14} aria-hidden="true" />重读序章</button>
         </div>
         <h2 id="hero-select-title">选择初始人物</h2>
-        <p>三个人都知道门外有什么，也都没有退。选一个，接下这场尚未写完的守城战。入阵之后，兵刃仍会随战意蜕变。</p>
+        <p>北门已经合上，三人留在门外。选一个，迎战被破月钉引来的妖潮。入阵之后，兵刃仍会随战意蜕变。</p>
       </header>
       <div className="hero-roster">
         {heroes.map((hero) => {

@@ -17,8 +17,9 @@ describe('App without the score ledger', () => {
 
     expect(await screen.findByRole('button', { name: '展开战卷' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '月下城关前并肩而立的女将、机关师与剑客' })).toBeInTheDocument()
-    expect(screen.getByText('十七城尽陷，月门封印正在崩裂。守住北门的人，只剩三个。')).toBeInTheDocument()
+    expect(screen.getByText('敌军没有破门，却把开门的钥匙送进了北门。守城的人，只剩三个。')).toBeInTheDocument()
     expect(screen.queryByText(/夜先学会了哭|长夜已经到了门前|月从人间升起|三盏命火/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/诸城已陷|月门锁住的，是城里的东西|三个人，先断了自己的退路|他们开门，不是为了逃/)).not.toBeInTheDocument()
     expect(screen.queryByText(/换弹道|结同伴/)).not.toBeInTheDocument()
     expect(screen.queryByText('瞄准攻击')).not.toBeInTheDocument()
     expect(screen.queryByText('释放大招')).not.toBeInTheDocument()
@@ -31,16 +32,16 @@ describe('App without the score ledger', () => {
     fireEvent.click(await screen.findByRole('button', { name: '展开战卷' }))
 
     expect(screen.getByRole('heading', { name: '朔月围城' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: '暴雨中的北门内，死去的斥候伏在战马上，守将从他手中取出血报' })).toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: '守门人扯住铁链示警，符钉从青铜月门向城内迸出' })).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '雨夜北门前，斥候伏在战马上，背后钉着敌军故意送入城的破月钉' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '唯一一枚破月钉立在石台上，月门的封印沿着一道月光流入钉中' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '翻开下一格' }))
-    expect(screen.getByRole('group', { name: '守门人扯住铁链示警，符钉从青铜月门向城内迸出' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '唯一一枚破月钉立在石台上，月门的封印沿着一道月光流入钉中' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '翻开下一格' }))
     fireEvent.click(screen.getByRole('button', { name: '翻开下一格' }))
 
-    expect(screen.getByText('他们开门，不是为了逃')).toBeInTheDocument()
-    expect(screen.getByText('城门未失，战至天明。', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText('第七息，北门在他们身后合拢')).toBeInTheDocument()
+    expect(screen.getByText('城里安全了，三个人还没有。', { exact: false })).toBeInTheDocument()
     const panelImages = screen.getAllByTestId('comic-panel-art') as HTMLImageElement[]
     expect(new Set(panelImages.map((image) => image.src)).size).toBe(4)
     fireEvent.click(screen.getByRole('button', { name: '择将赴关' }))
@@ -60,8 +61,8 @@ describe('App without the score ledger', () => {
     expect(screen.getByRole('img', { name: '裴凌霄的3D人物形象' })).toBeInTheDocument()
     expect(screen.getByText('裂空剑罡')).toBeInTheDocument()
     expect(screen.getByText('她守的不是城，是城中最后一盏未熄的灯。月刃横过，光潮会替她把千军分开。')).toBeInTheDocument()
-    expect(screen.getByText('他把余生铸进炮膛，只求让黎明比妖潮先抵达城头。曜光落处，黑暗会被钉成一线。')).toBeInTheDocument()
-    expect(screen.getByText('他的剑很慢，出鞘前也没有第二声。锋芒走完时，路上的敌人才知道那一剑有多宽。')).toBeInTheDocument()
+    expect(screen.getByText('他以曜光持续锁住阵线；攻击速度决定伤害频率，光束命中后可向附近敌人传导 1 次。')).toBeInTheDocument()
+    expect(screen.getByText('他推出缓慢而宽阔的剑罡；初始穿透 3 次，穿透也可用于抵消敌方弹丸。')).toBeInTheDocument()
     expect(screen.getByText('50%')).toBeInTheDocument()
     expect(screen.getByText('104%')).toBeInTheDocument()
     expect(screen.getByText('37%')).toBeInTheDocument()
