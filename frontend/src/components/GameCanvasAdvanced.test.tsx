@@ -22,6 +22,8 @@ const snapshot = {
   ultFrac: 1,
   choices: [],
   wingmen: 0,
+  spiritLevel: 0,
+  partnerNames: [],
   barrierHp: 0,
   barrierMax: 0,
   bossAlive: 0,
@@ -54,7 +56,7 @@ describe('GameCanvasAdvanced boot flow', () => {
     start.mockClear()
     destroy.mockClear()
     MockWangRongGame.mockClear()
-    Object.assign(snapshot, { status: 'playing', choices: [], bossAlive: 0, bossRaging: false, bossName: '', bossHpFrac: 0, eliteAlive: 0 })
+    Object.assign(snapshot, { level: 1, status: 'playing', choices: [], wingmen: 0, spiritLevel: 0, partnerNames: [], bossAlive: 0, bossRaging: false, bossName: '', bossHpFrac: 0, eliteAlive: 0 })
   })
 
   it('confirms that the battlefield is ready after the engine starts', async () => {
@@ -89,7 +91,28 @@ describe('GameCanvasAdvanced boot flow', () => {
     })
 
     render(<GameCanvasAdvanced {...props} />)
-    expect(await screen.findByText('伙伴')).toBeInTheDocument()
+    expect((await screen.findAllByText('灵宠')).length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('explains that milestone choices can strengthen the equipped forms', async () => {
+    Object.assign(snapshot, {
+      level: 3,
+      status: 'choosing',
+      choices: [{ id: 'projectile-one', name: '破晓贯星', desc: '强化当前形态；弹体增粗（Lv.2）', track: 'projectile' }],
+    })
+
+    render(<GameCanvasAdvanced {...props} />)
+    expect(await screen.findByText('三轨进阶')).toBeInTheDocument()
+    expect(screen.getByText(/自动继承当前路线等级/)).toBeInTheDocument()
+    expect(screen.getByText(/Lv\.2/)).toBeInTheDocument()
+  })
+
+  it('shows the shared level inherited by every spirit pet', async () => {
+    Object.assign(snapshot, { wingmen: 2, spiritLevel: 3, partnerNames: ['曜·焰牙', '苏·青鸢'] })
+
+    render(<GameCanvasAdvanced {...props} />)
+    expect(await screen.findByText('灵宠 Lv.3')).toBeInTheDocument()
+    expect(screen.getByText(/等2灵/)).toBeInTheDocument()
   })
 
   it('changes the boss indicator when health crosses into red rage', async () => {
@@ -105,7 +128,10 @@ describe('GameCanvasAdvanced boot flow', () => {
     render(<GameCanvasAdvanced {...props} />)
 
     expect(await screen.findByText('却月长明')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '再玩一局' })).toBeInTheDocument()
+    expect(screen.getByLabelText('十关通关动画')).toBeInTheDocument()
+    expect(screen.getByText('十关尽破 · 群魔退潮')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '跳过演出' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '再战十关' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(screen.queryByText(/折桂|榜|入册|留名/)).not.toBeInTheDocument()
   })

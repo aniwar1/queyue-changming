@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ELITE_AFFIX_POOL, WangRongGame } from './engineRuntime'
+import { ELITE_AFFIX_POOL, isCreatureVisualForm, isDemonVisualForm, WangRongGame } from './engineRuntime'
 import { gameConfigFixture, heroFixture } from '../test/gameConfigFixture'
-import type { GameConfig, MonsterDef } from './runtimeConfig'
+import type { GameConfig, MonsterDef, SkillDef } from './runtimeConfig'
 
 const config: GameConfig = {
   ...gameConfigFixture,
@@ -13,6 +13,8 @@ const config: GameConfig = {
     { id: 'ult-frost', track: 'ultimate', name: '寒狱剑阵', desc: '', effects: [{ key: 'ultForm', value: 4 }] },
     { id: 'ult-burst', track: 'ultimate', name: '爆星剑阵', desc: '', effects: [{ key: 'ultForm', value: 6 }] },
     { id: 'wing-recruit', track: 'wingman', name: '并肩', desc: '', effects: [{ key: 'addWingman', value: 1 }] },
+    { id: 'wing-damage', track: 'wingman', name: '砺锋', desc: '', effects: [{ key: 'wingmanDamage', value: 1 }] },
+    { id: 'wing-rate', track: 'wingman', name: '灵犀', desc: '', effects: [{ key: 'wingmanRate', value: .12 }] },
     { id: 'tempo', track: 'tempo', name: '疾射', desc: '', effects: [{ key: 'fireRate', value: .08 }] },
   ],
   stages: [{ id: 1, name: '测试关', minionIds: [], bossIds: [], minionCount: 0, spawnEvery: 30, hpScale: 1, speedScale: 1, final: true }],
@@ -24,10 +26,10 @@ const config: GameConfig = {
   ],
 }
 
-function createGame(): WangRongGame {
+function createGame(gameConfig: GameConfig = config, hero = heroFixture): WangRongGame {
   const canvas = document.createElement('canvas')
   vi.spyOn(canvas, 'getContext').mockReturnValue({} as CanvasRenderingContext2D)
-  return new WangRongGame(canvas, { onState: vi.fn() }, { config, hero: heroFixture, audio: null })
+  return new WangRongGame(canvas, { onState: vi.fn() }, { config: gameConfig, hero, audio: null })
 }
 
 function monster(overrides: Partial<MonsterDef> = {}): MonsterDef {
@@ -35,6 +37,13 @@ function monster(overrides: Partial<MonsterDef> = {}): MonsterDef {
 }
 
 describe('data-driven attack forms', () => {
+  it('halves the base attack cadence while preserving fire-rate upgrades', () => {
+    const game = createGame() as any
+    expect(game.fireCd()).toBe(22)
+    game.applyEffect('fireRate', .5)
+    expect(game.fireCd()).toBe(11)
+  })
+
   it('raises experience requirements and opens fixed three-track milestones every third level', () => {
     const game = createGame() as any
     expect(game.snapshot().nextXp).toBeGreaterThan(58)
@@ -44,7 +53,49 @@ describe('data-driven attack forms', () => {
     game.levelUp()
     expect(game.snapshot().nextXp).toBeGreaterThan(firstRequirement)
     expect(game.snapshot().choices.map((choice: { track: string }) => choice.track)).toEqual(['projectile', 'ultimate', 'wingman'])
-    expect(game.snapshot().choices[0].desc).toContain('永久保留传承加成')
+    expect(game.snapshot().choices[0].desc).toContain('强化当前形态')
+    expect(game.snapshot().choices[0].desc).toContain('Lv.2')
+    expect(game.snapshot().choices[1].desc).toContain('强化当前大招')
+  })
+
+  it('hides spirit-pet stat upgrades until the first pet has been recruited', () => {
+    const wingSkills = config.skills.filter((skill) => skill.track === 'wingman')
+    const game = createGame({ ...config, skills: wingSkills }) as any
+    game.level = 2
+    expect(game.rollChoices().map((skill: { id: string }) => skill.id)).toEqual(['wing-recruit'])
+
+    game.addWingmen(1)
+    expect(game.rollChoices().map((skill: { id: string }) => skill.id).sort()).toEqual(['wing-damage', 'wing-rate', 'wing-recruit'])
+  })
+
+  it('upgrades equipped projectile and ultimate forms before offering a switch', () => {
+    const projectileGame = createGame() as any
+    projectileGame.level = 2
+    projectileGame.levelUp()
+    const projectile = projectileGame.choices[0]
+    expect(projectile.effects).toContainEqual({ key: 'attackForm', value: 0 })
+    projectileGame.selectSkill(projectile.id)
+    expect(projectileGame.snapshot()).toMatchObject({ attackFormLevel: 2 })
+
+    const ultimateGame = createGame() as any
+    ultimateGame.level = 2
+    ultimateGame.levelUp()
+    const ultimate = ultimateGame.choices[1]
+    expect(ultimate.effects).toContainEqual({ key: 'ultForm', value: 0 })
+    ultimateGame.selectSkill(ultimate.id)
+    expect(ultimateGame.snapshot()).toMatchObject({ ultimateFormLevel: 2 })
+
+    projectileGame.level = 5
+    projectileGame.levelUp()
+    expect(projectileGame.choices[0].effects).not.toContainEqual({ key: 'attackForm', value: 0 })
+  })
+
+  it('keeps form-changing cards out of ordinary level-up choices', () => {
+    const game = createGame() as any
+    game.level = 2
+    const choices = game.rollChoices()
+    expect(choices.every((skill: { effects: Array<{ key: string }> }) => skill.effects.every((effect) => effect.key !== 'attackForm' && effect.key !== 'ultForm'))).toBe(true)
+    expect(choices.filter((skill: { track: string }) => skill.track === 'wingman').every((skill: { effects: Array<{ key: string }> }) => skill.effects.some((effect) => effect.key === 'addWingman'))).toBe(true)
   })
 
   it('keeps inherited bonuses when switching forms and upgrades repeated forms along their own path', () => {
@@ -59,6 +110,48 @@ describe('data-driven attack forms', () => {
     game.applyEffect('attackForm', 3)
     expect(game.stats.multishot).toBe(firstScatterCount + 1)
     expect(game.snapshot()).toMatchObject({ attackFormName: '形态3', attackFormLevel: 2 })
+  })
+
+  it('inherits projectile and ultimate route levels when switching forms', () => {
+    const game = createGame() as any
+    game.applyEffect('attackForm', 0)
+    game.applyEffect('attackForm', 0)
+    expect(game.snapshot().attackFormLevel).toBe(3)
+    expect(game.choiceView(config.skills.find((skill) => skill.id === 'arrow-homing')!).desc).toContain('自动继承 Lv.3')
+    game.applyEffect('attackForm', 1)
+    expect(game.snapshot()).toMatchObject({ attackFormName: '形态1', attackFormLevel: 3 })
+    game.applyEffect('attackForm', 1)
+    game.applyEffect('attackForm', 0)
+    expect(game.snapshot()).toMatchObject({ attackFormName: '形态0', attackFormLevel: 4 })
+
+    game.applyEffect('ultForm', 0)
+    game.applyEffect('ultForm', 0)
+    expect(game.snapshot().ultimateFormLevel).toBe(3)
+    expect(game.choiceView(config.skills.find((skill) => skill.id === 'ult-frost')!).desc).toContain('自动继承 Lv.3')
+    game.applyEffect('ultForm', 4)
+    expect(game.snapshot()).toMatchObject({ ultimateFormName: '阵4', ultimateFormLevel: 3 })
+    game.applyEffect('ultForm', 4)
+    game.applyEffect('ultForm', 0)
+    expect(game.snapshot()).toMatchObject({ ultimateFormName: '阵0', ultimateFormLevel: 4 })
+  })
+
+  it('keeps one shared spirit level when another pet joins the formation', () => {
+    const game = createGame() as any
+    const recruit = config.skills.find((skill) => skill.id === 'wing-recruit')!
+    const strengthen = config.skills.find((skill) => skill.id === 'wing-damage')!
+
+    game.status = 'choosing'; game.choices = [recruit]; game.selectSkill(recruit.id)
+    game.status = 'choosing'; game.choices = [strengthen]; game.selectSkill(strengthen.id)
+    expect(game.snapshot()).toMatchObject({ wingmen: 1, spiritLevel: 2 })
+
+    game.status = 'choosing'; game.choices = [recruit]
+    expect(game.choiceView(recruit).desc).toContain('继承当前 Lv.2')
+    game.selectSkill(recruit.id)
+    expect(game.snapshot()).toMatchObject({ wingmen: 2, spiritLevel: 2 })
+
+    const sharedUpgrade: SkillDef = { id: 'shared-pet-power', track: 'boss', name: '同心破阵', desc: '', effects: [{ key: 'wingmanDamage', value: 1 }, { key: 'bossDamage', value: .05 }] }
+    game.status = 'choosing'; game.choices = [sharedUpgrade]; game.selectSkill(sharedUpgrade.id)
+    expect(game.snapshot()).toMatchObject({ wingmen: 2, spiritLevel: 3 })
   })
 
   it('gives ultimate forms distinct mechanics and improves their profile by form level', () => {
@@ -84,7 +177,7 @@ describe('data-driven attack forms', () => {
       game.stats.attackForm = form
       game.fireAttack()
       if (form === 8) {
-        expect(game.traces).toHaveLength(1)
+        expect(game.traces).toHaveLength(0)
         expect(game.bolts).toHaveLength(0)
       } else {
         expect(game.bolts.length).toBeGreaterThan(0)
@@ -112,22 +205,130 @@ describe('data-driven attack forms', () => {
     expect(enemy.hp).toBe(afterFirstHit)
   })
 
-  it('starts with small projectiles and grows them after a size upgrade', () => {
+  it('starts the sword arc wide and grows it further after a size upgrade', () => {
     const game = createGame() as any
     game.stats.attackForm = 2
     game.fireAttack()
-    expect(game.bolts[0].r).toBe(4.5)
+    expect(game.bolts[0].r).toBe(24)
     game.applyEffect('projectileSize', .5)
     game.bolts = []
     game.fireAttack()
-    expect(game.bolts[0].r).toBeCloseTo(6.75)
+    expect(game.bolts[0].r).toBeCloseTo(36)
   })
 
-  it('adds distinct named people as companions', () => {
+  it('turns the swordsman projectile into a slow wide sword arc and starts a swing animation', () => {
+    const swordsman = gameConfigFixture.heroes.find((hero) => hero.attackKind === 'sword')!
+    const game = createGame(config, swordsman) as any
+    game.fireAttack()
+    const swordArc = game.bolts[0]
+    expect(Math.hypot(swordArc.vx, swordArc.vy)).toBeLessThanOrEqual(8)
+    expect(swordArc.r).toBeGreaterThanOrEqual(16)
+    expect(swordArc.pierce).toBe(3)
+    expect(game.heroAttackFrames).toBeGreaterThan(0)
+    expect(game.snapshot().attackFormName).toBe('裂空剑罡')
+  })
+
+  it('treats a continuous laser pierce stat as lightning-chain transfers', () => {
+    const engineer = gameConfigFixture.heroes.find((hero) => hero.attackKind === 'laser')!
+    const game = createGame(config, engineer) as any
+    const first = game.makeEnemy(monster({ id: 'first' }), 360, [])
+    const chained = game.makeEnemy(monster({ id: 'chained' }), 360, [])
+    const untouched = game.makeEnemy(monster({ id: 'untouched' }), 360, [])
+    first.x = 300; chained.x = 430; untouched.x = 700
+    game.enemies = [first, chained, untouched]
+    game.aimX = 1100; game.aimY = 360
+
+    game.fireAttack()
+
+    expect(game.stats.boltPierce).toBe(1)
+    expect(first.hp).toBeLessThan(first.maxHp)
+    expect(chained.hp).toBeLessThan(chained.maxHp)
+    expect(untouched.hp).toBe(untouched.maxHp)
+    expect(game.bolts).toHaveLength(0)
+  })
+
+  it('stops the continuous laser at the first monster and leaves hostile shots behind it intact', () => {
+    const engineer = gameConfigFixture.heroes.find((hero) => hero.attackKind === 'laser')!
+    const game = createGame(config, engineer) as any
+    const blocker = game.makeEnemy(monster({ id: 'blocker' }), 360, [])
+    blocker.x = 300
+    game.enemies = [blocker]
+    game.aimX = 1100
+    game.aimY = 360
+    game.enemyBolts = [
+      { x: 250, y: 360, vx: 0, vy: 0, r: 5, dmg: 2, age: 0, color: 'rgb(200,40,40)', ownerUid: 1 },
+      { x: 450, y: 360, vx: 0, vy: 0, r: 5, dmg: 2, age: 0, color: 'rgb(200,40,40)', ownerUid: 2 },
+    ]
+
+    const lineTo = vi.fn()
+    game.ctx = {
+      save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo, stroke: vi.fn(),
+      lineCap: 'butt', globalAlpha: 1, strokeStyle: '', lineWidth: 1,
+    }
+    game.firing = true
+    game.drawContinuousLaser()
+    game.fireAttack()
+
+    const renderedEndX = lineTo.mock.calls[0][0]
+    expect(renderedEndX).toBeLessThan(blocker.x)
+    expect(renderedEndX).toBeGreaterThan(250)
+    expect(game.enemyBolts.map((bolt: { ownerUid: number }) => bolt.ownerUid)).toEqual([2])
+  })
+
+  it('uses attack speed to shorten continuous-laser damage intervals', () => {
+    const engineer = gameConfigFixture.heroes.find((hero) => hero.attackKind === 'laser')!
+    const normal = createGame(config, engineer) as any
+    const faster = createGame(config, engineer) as any
+    const normalTick = vi.spyOn(normal, 'fireLaser')
+    const fasterTick = vi.spyOn(faster, 'fireLaser')
+    normal.firing = true; faster.firing = true
+    faster.applyEffect('fireRate', .5)
+
+    for (let frame = 0; frame < 7; frame++) {
+      normal.update()
+      faster.update()
+    }
+
+    expect(normal.fireCd()).toBe(11)
+    expect(faster.fireCd()).toBe(6)
+    expect(normalTick).toHaveBeenCalledTimes(1)
+    expect(fasterTick).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps sword qi moving forward and removes it after it leaves the battlefield', () => {
+    const game = createGame() as any
+    game.bolts = [{ x: 1190, y: 360, vx: 7.2, vy: 0, baseVx: 7.2, baseVy: 0, r: 24, dmg: 10, pierce: 1, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 2, age: 31, phase: 0, hitIds: new Set() }]
+    game.updateBolts()
+    expect(game.bolts[0]).toMatchObject({ x: 1197.2, vx: 7.2 })
+
+    game.bolts[0].x = 1338
+    game.updateBolts()
+    expect(game.bolts).toHaveLength(0)
+  })
+
+  it('lets sword qi cut through reflection affixes instead of becoming an enemy projectile', () => {
+    const game = createGame() as any
+    const enemy = game.makeEnemy(monster(), 360, [])
+    enemy.x = 300
+    enemy.speed = 0
+    enemy.deflectChance = 1
+    game.enemies = [enemy]
+    game.bolts = [{ x: 293, y: 360, vx: 7.2, vy: 0, baseVx: 7.2, baseVy: 0, r: 24, dmg: 10, pierce: 1, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 2, age: 1, phase: 0, hitIds: new Set() }]
+    game.updateBolts()
+    expect(enemy.hp).toBeLessThan(enemy.maxHp)
+    expect(game.enemyBolts).toHaveLength(0)
+  })
+
+  it('turns recruited companions into named spirit pets that hold formation beside the hero', () => {
     const game = createGame() as any
     game.addWingmen(2)
-    expect(game.snapshot().partnerNames).toEqual(['曜承锋', '苏月弦'])
+    const before = game.wingmen.map((wing: any, index: number) => game.wingPos(wing, index))
+    game.updateWingmen()
+    const after = game.wingmen.map((wing: any, index: number) => game.wingPos(wing, index))
+    expect(game.snapshot().partnerNames).toEqual(['曜·焰牙', '苏·青鸢'])
     expect(game.wingmen.map((wing: any) => wing.partner.role)).toEqual(['战士', '射手'])
+    expect(after).toEqual(before)
+    expect(after.every((point: { x: number; y: number }) => Math.abs(point.x - 170) <= 118 && Math.abs(point.y - 360) <= 92)).toBe(true)
   })
 
   it('offers dozens of composable elite affixes including the requested archetypes', () => {
@@ -163,11 +364,54 @@ describe('data-driven attack forms', () => {
     vi.restoreAllMocks()
   })
 
+  it('renders the first-stage boss as a creature instead of a human warlord', () => {
+    expect(isCreatureVisualForm('moon_beast')).toBe(true)
+    expect(isCreatureVisualForm('crimson_warlord')).toBe(false)
+  })
+
+  it('recognizes every replacement for an ordinary human enemy as a demon form', () => {
+    expect([
+      'frost_demon_queen', 'venom_archdemon', 'iron_ogre', 'bone_lancer_demon', 'mirror_demon',
+      'moonshade_demon', 'scarlet_demon', 'sunfire_demon', 'war_drum_ogre',
+    ].every(isDemonVisualForm)).toBe(true)
+    expect(isDemonVisualForm('armored_guard')).toBe(false)
+  })
+
+  it('turns the stationary fourth boss into a dense fan and periodic radial barrage', () => {
+    const game = createGame() as any
+    const boss = game.makeEnemy(monster({
+      id: 'venom_oracle', name: '百目毒魔', kind: 'boss', visualForm: 'venom_archdemon',
+      hp: 900, r: 42, projectileCount: 3, stationaryProjectileCount: 9, rageProjectileCount: 13,
+      rangedAnchorX: 640, shootCadence: 36, rageShootCadence: 24, radialBurstEvery: 3,
+    }), 360, [])
+    boss.x = 640
+    boss.shootCd = 1
+
+    game.updateEnemy(boss)
+    expect(boss.x).toBe(640)
+    expect(boss.shootCd).toBe(36)
+    expect(game.enemyBolts).toHaveLength(9)
+
+    game.enemyBolts = []
+    boss.raging = true
+    boss.shootCd = 1
+    game.updateEnemy(boss)
+    expect(boss.shootCd).toBe(24)
+    expect(game.enemyBolts).toHaveLength(13)
+
+    game.enemyBolts = []
+    boss.raging = false
+    boss.volleyIndex = 2
+    boss.shootCd = 1
+    game.updateEnemy(boss)
+    expect(game.enemyBolts.length).toBeGreaterThan(20)
+  })
+
   it('assigns teleporting, irregular and ranged movement to different monster families', () => {
     const game = createGame() as any
-    expect(game.makeEnemy(monster({ id: 'shadow_runner' })).behavior).toBe('teleport')
-    expect(game.makeEnemy(monster({ id: 'venom_crawler' })).behavior).toBe('erratic')
-    expect(game.makeEnemy(monster({ id: 'storm_scout' })).behavior).toBe('ranged')
+    expect(game.makeEnemy(monster({ id: 'shadow_runner' }), undefined, []).behavior).toBe('teleport')
+    expect(game.makeEnemy(monster({ id: 'venom_crawler' }), undefined, []).behavior).toBe('erratic')
+    expect(game.makeEnemy(monster({ id: 'storm_scout' }), undefined, []).behavior).toBe('ranged')
   })
 
   it('lets hostile and hero projectiles cancel each other', () => {
@@ -179,10 +423,115 @@ describe('data-driven attack forms', () => {
     expect(game.enemyBolts).toHaveLength(0)
   })
 
-  it('replaces the old one-shot shockwave with a staged sword formation', () => {
+  it('spends sword-qi pierce on hostile projectiles before consuming the sword qi', () => {
     const game = createGame() as any
+    game.bolts = [{ x: 500, y: 300, vx: 0, vy: 0, baseVx: 0, baseVy: 0, r: 24, dmg: 10, pierce: 3, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 2, age: 0, phase: 0, hitIds: new Set() }]
+    game.enemyBolts = Array.from({ length: 3 }, (_, ownerUid) => ({ x: 500, y: 300, vx: 0, vy: 0, r: 7, dmg: 5, age: 0, color: 'rgb(200,40,40)', ownerUid }))
+
+    game.updateEnemyBolts()
+    expect(game.enemyBolts).toHaveLength(0)
+    expect(game.bolts).toHaveLength(1)
+    expect(game.bolts[0].pierce).toBe(0)
+
+    game.enemyBolts = [{ x: 500, y: 300, vx: 0, vy: 0, r: 7, dmg: 5, age: 0, color: 'rgb(200,40,40)', ownerUid: 4 }]
+    game.updateEnemyBolts()
+    expect(game.enemyBolts).toHaveLength(0)
+    expect(game.bolts).toHaveLength(0)
+  })
+
+  it('resolves deaths once after updating a projectile batch', () => {
+    const game = createGame() as any
+    game.bolts = Array.from({ length: 80 }, (_, index) => ({ x: 260 + index, y: 120, vx: 0, vy: 0, baseVx: 0, baseVy: 0, r: 4, dmg: 2, pierce: 0, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 0, age: 0, phase: 0, hitIds: new Set() }))
+    const resolveDeaths = vi.spyOn(game, 'resolveDeaths')
+    game.updateBolts()
+    expect(resolveDeaths).toHaveBeenCalledTimes(1)
+  })
+
+  it('checks projectile collisions against nearby spatial candidates', () => {
+    const game = createGame() as any
+    const enemies = Array.from({ length: 70 }, (_, index) => {
+      const enemy = game.makeEnemy(monster(), 40 + index * 9, [])
+      enemy.x = 900 + index
+      return enemy
+    })
+    let enemyIterations = 0
+    Object.defineProperty(enemies, Symbol.iterator, { value: function* () { for (let index = 0; index < this.length; index++) { enemyIterations++; yield this[index] } } })
+    game.enemies = enemies
+    vi.spyOn(game, 'resolveDeaths').mockImplementation(() => {})
+    game.bolts = Array.from({ length: 120 }, (_, index) => ({ x: 180 + index % 8, y: 120 + index % 24, vx: 0, vy: 0, baseVx: 0, baseVy: 0, r: 4, dmg: 2, pierce: 0, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 0, age: 0, phase: 0, hitIds: new Set() }))
+    game.updateBolts()
+    expect(enemyIterations).toBeLessThan(enemies.length * 5)
+  })
+
+  it('indexes hero projectiles before resolving hostile projectile counters', () => {
+    const game = createGame() as any
+    const bolts = Array.from({ length: 160 }, (_, index) => ({ x: 180 + index % 12, y: 90 + index % 40, vx: 0, vy: 0, baseVx: 0, baseVy: 0, r: 4, dmg: 2, pierce: 0, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 0, age: 0, phase: 0, hitIds: new Set() }))
+    const arrayFind = bolts.find.bind(bolts)
+    let findCalls = 0
+    Object.defineProperty(bolts, 'find', { value: (...args: Parameters<typeof bolts.find>) => { findCalls++; return arrayFind(...args) } })
+    game.bolts = bolts
+    game.enemyBolts = Array.from({ length: 100 }, (_, index) => ({ x: 1080, y: 80 + index % 50, vx: 0, vy: 0, r: 5, dmg: 3, age: 0, color: 'rgb(200,40,40)', ownerUid: index }))
+    game.updateEnemyBolts()
+    expect(findCalls).toBe(0)
+  })
+
+  it('avoids the covered arena gradient and batches the static grid stroke', () => {
+    const game = createGame() as any
+    const gradient = { addColorStop: vi.fn() }
+    const ctx = {
+      createLinearGradient: vi.fn(() => gradient), fillRect: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(),
+      fillStyle: '', strokeStyle: '', lineWidth: 1,
+    }
+    game.ctx = ctx
+    game.drawArena()
+    game.drawArena()
+    expect(ctx.createLinearGradient).not.toHaveBeenCalled()
+    expect(ctx.stroke).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the staged sword formation within its simulation budget without losing damage', () => {
+    const game = createGame() as any
+    game.stats.ultForm = 1
+    game.stats.ultRadius = 500
+    game.ultimateFormLevels.set(1, 6)
+    const profile = game.ultimateProfile(1, 6)
+    const plannedDamage = profile.count * Math.max(3, game.stats.ultDamage * .32 * profile.damageMul)
     game.castUltimate()
-    expect(game.ultimateSwords.length).toBeGreaterThanOrEqual(40)
+    expect(game.ultimateSwords.length).toBeLessThanOrEqual(28)
+    expect(game.ultimateSwords.reduce((sum: number, sword: { dmg: number }) => sum + sword.dmg, 0)).toBeCloseTo(plannedDamage, 5)
     expect(game.ultimateSwords.some((sword: { delay: number }) => sword.delay > 0)).toBe(true)
+  })
+
+  it('uses indexed ultimate targets instead of scanning every enemy for every sword', () => {
+    const game = createGame() as any
+    const enemies = Array.from({ length: 36 }, (_, index) => {
+      const enemy = game.makeEnemy(monster(), 60 + index * 16)
+      enemy.x = 760 + index * 4
+      return enemy
+    })
+    const arrayFind = enemies.find.bind(enemies)
+    let findCalls = 0
+    Object.defineProperty(enemies, 'find', { value: (...args: Parameters<typeof enemies.find>) => { findCalls++; return arrayFind(...args) } })
+    game.enemies = enemies
+    game.castUltimate()
+    for (const sword of game.ultimateSwords) sword.delay = 0
+    game.updateUltimateSwords()
+    expect(findCalls).toBe(0)
+  })
+
+  it('batches mass-kill state updates and caps transient particles', () => {
+    const game = createGame() as any
+    game.nextXp = 100_000
+    game.enemies = Array.from({ length: 24 }, (_, index) => {
+      const enemy = game.makeEnemy(monster(), 80 + index * 20)
+      enemy.hp = 0
+      return enemy
+    })
+    game.cb.onState.mockClear()
+    game.resolveDeaths()
+    expect(game.cb.onState).toHaveBeenCalledTimes(1)
+
+    for (let index = 0; index < 30; index++) game.burst(500, 360, 'rgb(230,180,90)', 36)
+    expect(game.particles.length).toBeLessThanOrEqual(360)
   })
 })

@@ -1,12 +1,33 @@
 import { describe, expect, it } from 'vitest'
-import { assertCompleteGameConfig } from '../../src/services/game-config.service.js'
+import { assertCompleteGameConfig, runtimeMonsterFromRow } from '../../src/services/game-config.service.js'
 
 describe('game config completeness', () => {
   it('rejects a catalog that loses one of the three starting heroes', () => {
-    expect(() => assertCompleteGameConfig({ skills: 100, stages: 6, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 8, heroes: 2, partners: 120, audioCues: 13 })).toThrow('heroes 应为 3')
+    expect(() => assertCompleteGameConfig({ skills: 100, stages: 10, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 8, heroes: 2, partners: 120, audioCues: 13 })).toThrow('heroes 应为 3')
   })
 
-  it('accepts the complete production catalog', () => {
-    expect(() => assertCompleteGameConfig({ skills: 100, stages: 6, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 8, heroes: 3, partners: 120, audioCues: 13 })).not.toThrow()
+  it('accepts the complete ten-stage production catalog', () => {
+    expect(() => assertCompleteGameConfig({ skills: 100, stages: 10, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 8, heroes: 3, partners: 120, audioCues: 13 })).not.toThrow()
+  })
+
+  it('rejects the retired six-stage catalog', () => {
+    expect(() => assertCompleteGameConfig({ skills: 100, stages: 6, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 8, heroes: 3, partners: 120, audioCues: 13 })).toThrow('stages 应为 10')
+  })
+
+  it('maps the fourth boss barrage profile from dataset metadata', () => {
+    const boss = runtimeMonsterFromRow({
+      monster_code: 'venom_oracle', monster_name: '百目毒魔', monster_type: 'boss',
+      base_hp: 1000, size: 42, speed: 1, base_damage: 20, reward_score: 900,
+      meta: {
+        visual_form: 'venom_archdemon', projectile_count: 3, stationary_projectile_count: 9,
+        rage_projectile_count: 13, projectile_speed: 6.2, projectile_radius: 6,
+        ranged_anchor_x: 640, shoot_cadence: 36, rage_shoot_cadence: 24, radial_burst_every: 3,
+      },
+    })
+    expect(boss).toMatchObject({
+      visualForm: 'venom_archdemon', projectileCount: 3, stationaryProjectileCount: 9,
+      rageProjectileCount: 13, rangedAnchorX: 640, shootCadence: 36,
+      rageShootCadence: 24, radialBurstEvery: 3,
+    })
   })
 })

@@ -43,8 +43,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
   const nextXp = snap?.nextXp ?? 1
   const xpFrac = Math.max(0, Math.min(1, xp / nextXp))
   const ultReady = (snap?.ultFrac ?? 0) >= 1 && snap?.status === 'playing'
-  const endState = snap?.status === 'gameover' || snap?.status === 'victory'
-  const partnerNames = snap?.partnerNames ?? []
+  const spiritNames = snap?.partnerNames ?? []
   const bossPresent = (snap?.bossAlive ?? 0) > 0
 
   return (
@@ -73,7 +72,10 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
           <span><b>{snap?.kills ?? 0}</b> 击杀</span>
           <span className="asset-projectile">弹道 · {snap?.attackFormName ?? '初式'} Lv.{snap?.attackFormLevel ?? 1}</span>
           <span className="asset-ultimate">剑阵 · {snap?.ultimateFormName ?? '归宗'} Lv.{snap?.ultimateFormLevel ?? 1}</span>
-          <span title={partnerNames.join('、')}>伙伴 · {partnerNames[0] ? `${partnerNames[0]}${partnerNames.length > 1 ? ` 等${partnerNames.length}人` : ''}` : '待结识'}</span>
+          <div className={`spirit-roster ${spiritNames.length ? 'is-awake' : ''}`} title={spiritNames.join('、')}>
+            <SpiritSigil count={spiritNames.length} />
+            <span><small>{spiritNames.length ? `灵宠 Lv.${snap?.spiritLevel ?? 1}` : '灵宠'}</small><b>{spiritNames[0] ? `${spiritNames[0]}${spiritNames.length > 1 ? ` 等${spiritNames.length}灵` : ''}` : '契约未启'}</b></span>
+          </div>
           <span>距三轨专精 {snap?.nextMilestoneIn ?? 2} 级</span>
         </div>
         <div className={`boss-state ${bossPresent ? 'is-present' : ''} ${snap?.bossRaging ? 'is-raging' : ''}`} aria-live="polite">
@@ -93,8 +95,8 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
           <div className="veil">
             <div className="panel skill-panel">
               <p className="panel-kicker">{snap.level % 3 === 0 ? `第 ${snap.level} 级 · 三轨专精` : '等级提升'}</p>
-              <h2>{snap.level % 3 === 0 ? '形态突破' : '选择升级'}</h2>
-              <p className="sub">{snap.level % 3 === 0 ? '固定出现子弹、大招、伙伴三条路线。首次解锁留下永久传承，再次选择则沿该形态继续升级。' : '选一个，立即生效。每 3 级会进入一次三轨专精。'}</p>
+              <h2>{snap.level % 3 === 0 ? '三轨进阶' : '选择升级'}</h2>
+              <p className="sub">{snap.level % 3 === 0 ? '固定出现子弹、大招、灵宠三条路线；切换形态或新增灵宠时，会自动继承当前路线等级。' : '选一个，立即生效。每 3 级会进入一次三轨专精。'}</p>
               <div className="skill-options">
                 {snap.choices.map((choice) => (
                   <button key={choice.id} className={`skill-card skill-${choice.track}`} onClick={() => gameRef.current?.selectSkill(choice.id)}>
@@ -105,12 +107,13 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
             </div>
           </div>
         )}
-        {endState && snap && (
+        {snap?.status === 'victory' && <VictoryCinematic snap={snap} onRestart={() => gameRef.current?.restart()} />}
+        {snap?.status === 'gameover' && (
           <div className="veil">
             <div className="panel">
-              <p className="panel-kicker">{snap.status === 'victory' ? '六关通过' : '本局结束'}</p>
-              <h2>{snap.status === 'victory' ? '却月长明' : '据点失守'}</h2>
-              <p className="sub">{snap.status === 'victory' ? '五名首领全部击退。' : `你坚持到第 ${snap.stage} 关，调整构筑后再试一次。`}</p>
+              <p className="panel-kicker">本局结束</p>
+              <h2>据点失守</h2>
+              <p className="sub">你坚持到第 {snap.stage} 关，调整构筑后再试一次。</p>
               <div className="big-score">{snap.score.toLocaleString()}<span className="unit">得分</span></div>
               <p className="stat-line">击杀 <b>{snap.kills}</b> · 时长 <b>{snap.seconds}</b> 秒 · 等级 <b>{snap.level}</b></p>
               <div className="panel-actions"><button className="btn" onClick={() => gameRef.current?.restart()}>再玩一局</button></div>
@@ -125,6 +128,59 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
   )
 }
 
+function VictoryCinematic({ snap, onRestart }: { snap: GameSnapshot; onRestart: () => void }) {
+  const [complete, setComplete] = useState(false)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setComplete(true), 6200)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  return (
+    <div className={`veil victory-veil ${complete ? 'is-complete' : ''}`} aria-label="十关通关动画">
+      <button type="button" className="victory-skip" onClick={() => setComplete(true)}>{complete ? '演出结束' : '跳过演出'}</button>
+      <div className="victory-cinematic" aria-live="polite">
+        <div className="victory-sky" aria-hidden="true">
+          <i className="victory-moon" />
+          <i className="victory-gate gate-left" />
+          <i className="victory-gate gate-right" />
+          <i className="demon-shadow demon-one" />
+          <i className="demon-shadow demon-two" />
+          <i className="demon-shadow demon-three" />
+          <span className="victory-sword sword-one" />
+          <span className="victory-sword sword-two" />
+          <span className="victory-sword sword-three" />
+          <span className="victory-sword sword-four" />
+          <span className="victory-hero hero-center" />
+          <span className="victory-hero hero-left" />
+          <span className="victory-hero hero-right" />
+          <b className="victory-seal">却月</b>
+        </div>
+        <div className="victory-summary">
+          <p className="panel-kicker">十关尽破 · 群魔退潮</p>
+          <h2>却月长明</h2>
+          <p className="victory-verse">月门重合，万剑归鞘。城头第一盏灯穿过长夜，照见三道未肯后退的身影。</p>
+          <div className="victory-score">{snap.score.toLocaleString()}<span>得分</span></div>
+          <p className="stat-line">击杀 <b>{snap.kills}</b> · 时长 <b>{snap.seconds}</b> 秒 · 等级 <b>{snap.level}</b></p>
+          <div className="panel-actions"><button className="btn" onClick={onRestart}>再战十关</button></div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function trackLabel(track: string): string {
-  return ({ projectile: '攻击形态', tempo: '攻速', crit: '暴击', ultimate: '大招', barrier: '护盾', wingman: '伙伴', control: '控制', survival: '生存', economy: '成长', boss: '首领' } as Record<string, string>)[track] ?? track
+  return ({ projectile: '攻击形态', tempo: '攻速', crit: '暴击', ultimate: '大招', barrier: '护盾', wingman: '灵宠', control: '控制', survival: '生存', economy: '成长', boss: '首领' } as Record<string, string>)[track] ?? track
+}
+
+function SpiritSigil({ count }: { count: number }) {
+  return (
+    <svg className="spirit-sigil" viewBox="0 0 44 44" aria-hidden="true">
+      <path className="sigil-shell" d="M22 2 35 8l7 14-7 14-13 6-13-6L2 22 9 8Z" />
+      <path className="sigil-ears" d="m13 18 2-9 7 6 7-6 2 9-3 11-6 5-6-5Z" />
+      <path className="sigil-face" d="m17 22 3 2m7-2-3 2m-5 5 3 2 3-2" />
+      <path className="sigil-tail" d="M31 29c7 0 8 6 3 8" />
+      {count > 0 && <text x="35" y="13">{count}</text>}
+    </svg>
+  )
 }
