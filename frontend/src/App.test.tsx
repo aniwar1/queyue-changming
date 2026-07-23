@@ -17,7 +17,8 @@ describe('App without the score ledger', () => {
 
     expect(await screen.findByRole('button', { name: '展开战卷' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '月下城关前并肩而立的女将、机关师与剑客' })).toBeInTheDocument()
-    expect(screen.getByText('十七城尽熄，月门将裂。还有三盏命火，立在风雪最深处。')).toBeInTheDocument()
+    expect(screen.getByText('十七城尽陷，月门封印正在崩裂。守住北门的人，只剩三个。')).toBeInTheDocument()
+    expect(screen.queryByText(/夜先学会了哭|长夜已经到了门前|月从人间升起|三盏命火/)).not.toBeInTheDocument()
     expect(screen.queryByText(/换弹道|结同伴/)).not.toBeInTheDocument()
     expect(screen.queryByText('瞄准攻击')).not.toBeInTheDocument()
     expect(screen.queryByText('释放大招')).not.toBeInTheDocument()
@@ -30,15 +31,16 @@ describe('App without the score ledger', () => {
     fireEvent.click(await screen.findByRole('button', { name: '展开战卷' }))
 
     expect(screen.getByRole('heading', { name: '朔月围城' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: '骨鸦在残月前聚成哭泣的人脸，妖潮正涌向最后的山城' })).toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: '守门老人以血按住青铜月门，烧红的符钉从封印中崩出' })).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '暴雨中的北门内，死去的斥候伏在战马上，守将从他手中取出血报' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '守门人扯住铁链示警，符钉从青铜月门向城内迸出' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '翻开下一格' }))
-    expect(screen.getByRole('group', { name: '守门老人以血按住青铜月门，烧红的符钉从封印中崩出' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '守门人扯住铁链示警，符钉从青铜月门向城内迸出' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '翻开下一格' }))
     fireEvent.click(screen.getByRole('button', { name: '翻开下一格' }))
 
-    expect(screen.getByText('今夜，月从人间升起')).toBeInTheDocument()
+    expect(screen.getByText('他们开门，不是为了逃')).toBeInTheDocument()
+    expect(screen.getByText('城门未失，战至天明。', { exact: false })).toBeInTheDocument()
     const panelImages = screen.getAllByTestId('comic-panel-art') as HTMLImageElement[]
     expect(new Set(panelImages.map((image) => image.src)).size).toBe(4)
     fireEvent.click(screen.getByRole('button', { name: '择将赴关' }))
