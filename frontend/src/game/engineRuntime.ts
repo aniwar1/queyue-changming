@@ -193,6 +193,9 @@ export interface GameSnapshot {
   bossRaging: boolean; bossName: string; bossHpFrac: number; eliteAlive: number
   attackFormName: string; attackFormLevel: number; attackFormNext: string
   ultimateFormName: string; ultimateFormLevel: number; ultimateFormNext: string; nextMilestoneIn: number
+  projectileType: string; projectileDamage: number; projectileLevel: number
+  petType: string; petDamageMin: number; petDamageMax: number; petLevel: number
+  ultimateType: string; ultimateDamage: number; ultimateLevel: number
 }
 export interface GameCallbacks { onState: (snapshot: GameSnapshot) => void }
 export interface GameOptions { config: GameConfig; hero: HeroDef; audio: GameAudio | null }
@@ -418,6 +421,10 @@ export class WangRongGame {
     const ultimateForm = this.ultimateForms.get(this.stats.ultForm)
     const attackLevel = this.attackFormLevels.get(this.stats.attackForm) ?? 1
     const ultimateLevel = this.ultimateFormLevels.get(this.stats.ultForm) ?? 1
+    const attackFormName = this.stats.attackForm === 2 ? '裂空剑罡' : attackMode?.name ?? `形态 ${this.stats.attackForm}`
+    const ultimateFormName = ultimateForm?.shortName ?? ultimateForm?.name ?? `剑阵 ${this.stats.ultForm}`
+    const petDamage = this.spiritDamageRange()
+    const ultimateProfile = this.ultimateProfile(this.stats.ultForm, ultimateLevel)
     return {
       wave: this.stage.id, stage: this.stage.id, stageName: this.stage.name, stagePhase: this.phaseText(), level: this.level,
       xp: Math.floor(this.xp), nextXp: this.nextXp, choices: this.choices.map((skill) => this.choiceView(skill)),
@@ -427,9 +434,14 @@ export class WangRongGame {
       barrierActive: this.barrierHp > 0, wingmen: this.wingmen.length, spiritLevel: this.spiritLevel, partnerNames: this.wingmen.map((wing) => this.spiritName(wing.partner)), bossAlive: bosses.length,
       bossRaging: bosses.some((enemy) => enemy.raging), bossName: leadBoss?.name ?? '', bossHpFrac: leadBoss ? Math.max(0, leadBoss.hp / leadBoss.maxHp) : 0,
       eliteAlive: this.enemies.filter((enemy) => enemy.elite && enemy.hp > 0).length,
-      attackFormName: this.stats.attackForm === 2 ? '裂空剑罡' : attackMode?.name ?? `形态 ${this.stats.attackForm}`, attackFormLevel: attackLevel, attackFormNext: this.attackUpgradeText(this.stats.attackForm, attackLevel + 1),
-      ultimateFormName: ultimateForm?.shortName ?? ultimateForm?.name ?? `剑阵 ${this.stats.ultForm}`, ultimateFormLevel: ultimateLevel,
+      attackFormName, attackFormLevel: attackLevel, attackFormNext: this.attackUpgradeText(this.stats.attackForm, attackLevel + 1),
+      ultimateFormName, ultimateFormLevel: ultimateLevel,
       ultimateFormNext: this.ultimateUpgradeText(this.stats.ultForm, ultimateLevel + 1), nextMilestoneIn: 3 - this.level % 3 || 3,
+      projectileType: attackFormName, projectileDamage: this.combatValue(this.projectileDamage()), projectileLevel: attackLevel,
+      petType: this.wingmen.length ? this.wingmen.map((wing) => this.spiritName(wing.partner)).join('、') : '尚未契约',
+      petDamageMin: this.combatValue(petDamage.min), petDamageMax: this.combatValue(petDamage.max), petLevel: this.spiritLevel,
+      ultimateType: ultimateFormName, ultimateDamage: this.combatValue(this.ultimateTotalDamage(ultimateProfile, this.enemies.filter((enemy) => enemy.hp > 0).length)),
+      ultimateLevel,
     }
   }
   castUltimate(): void { this.castUlt() }
@@ -1027,6 +1039,22 @@ export class WangRongGame {
         form === 6 ? 92 + this.stats.splash : this.stats.splash, this.stats.knockback, 'skill', form, index)
     }
   }
+  private combatValue(value: number): number { return Math.round(Math.max(0, value) * 10) / 10 }
+  private projectileDamage(): number {
+    const formMultiplier = this.stats.attackForm === 3 ? .72 : this.stats.attackForm === 9 ? .68 : 1
+    return this.stats.boltDamage * formMultiplier
+  }
+  private spiritDamageRange(): { min: number; max: number } {
+    if (!this.wingmen.length) return { min: 0, max: 0 }
+    const values = this.wingmen.map((wing) => this.stats.wingmanDamage * wing.partner.damageMul)
+    return { min: Math.min(...values), max: Math.max(...values) }
+  }
+  private ultimateStrikeDamage(profile: UltimateProfile, targetCount: number): number {
+    return Math.max(3, this.stats.ultDamage * (targetCount <= 2 ? .32 : .24) * profile.damageMul)
+  }
+  private ultimateTotalDamage(profile: UltimateProfile, targetCount: number): number {
+    return this.ultimateStrikeDamage(profile, targetCount) * profile.count
+  }
   private fireLaser(angle: number): void {
     const maxEnd = { x: HERO.x + Math.cos(angle) * 1200, y: HERO.y + Math.sin(angle) * 1200 }
     const width = (6 + Math.min(4, this.stats.multishot)) * this.stats.projectileScale
@@ -1075,6 +1103,7 @@ export class WangRongGame {
     const targets = this.enemies.filter((enemy) => enemy.hp > 0)
     const level = this.ultimateFormLevels.get(this.stats.ultForm) ?? 1
     const profile = this.ultimateProfile(this.stats.ultForm, level)
+    const aimAngle = Math.atan2(this.aimY - HERO.y, this.aimX - HERO.x)
     if (this.stats.ultForm === 6) {
       const radius = this.stats.ultRadius * (1 + Math.max(0, level - 1) * .12)
       for (const enemy of targets) {
@@ -1093,21 +1122,34 @@ export class WangRongGame {
       const side = index % 4
       let x = profile.entry === 'rain' ? WIDTH * lane : profile.entry === 'sides' ? (index % 2 ? WIDTH + 26 : -26) : profile.entry === 'left' ? -70 - (index % 3) * 18 : side === 0 ? -26 : side === 1 ? WIDTH + 26 : WIDTH * lane
       let y = profile.entry === 'rain' ? -60 - (index % 4) * 24 : profile.entry === 'sides' ? HEIGHT * lane : profile.entry === 'left' ? HEIGHT * lane : side === 2 ? -26 : side === 3 ? HEIGHT + 26 : HEIGHT * lane
-      if (this.stats.ultForm === 2) y = Math.max(80, Math.min(HEIGHT - 80, this.aimY + (index - 1) * 105))
-      if (this.stats.ultForm === 5) y = Math.max(55, Math.min(HEIGHT - 55, this.aimY + (index - 2) * 68))
-      if (this.stats.ultForm === 8) y = Math.max(70, Math.min(HEIGHT - 70, this.aimY))
+      if (!profile.homing) {
+        const spawn = this.fixedUltimateSpawn(profile.visual, index, swordCount, aimAngle)
+        x = spawn.x; y = spawn.y
+      }
       const target = targets[index % Math.max(1, targets.length)]
-      const angle = profile.entry === 'left' ? 0 : profile.entry === 'rain' && !profile.homing ? Math.PI / 2 : Math.atan2((target?.y ?? this.aimY) - y, (target?.x ?? this.aimX) - x)
+      const angle = profile.homing ? Math.atan2((target?.y ?? this.aimY) - y, (target?.x ?? this.aimX) - x) : aimAngle
       const initialSpeed = profile.homing ? 2 : 13.5 * profile.speed
       this.ultimateSwords.push({ x, y, vx: Math.cos(angle) * initialSpeed, vy: Math.sin(angle) * initialSpeed, angle, age: 0,
         delay: index % 14 + Math.floor(index / 14) * profile.delayStep, targetUid: target?.uid ?? -1,
-        dmg: Math.max(3, this.stats.ultDamage * (targets.length <= 2 ? .32 : .24) * profile.damageMul) * damageScale, color,
+        dmg: this.ultimateStrikeDamage(profile, targets.length) * damageScale, color,
         speed: profile.speed, size: profile.size, pierce: profile.pierce, splash: profile.splash, chain: profile.chain,
         freeze: profile.freeze, burn: profile.burn + (this.stats.ultForm === 5 ? this.stats.burn : 0),
         visual: profile.visual, homing: profile.homing, hitIds: new Set() })
     }
     this.pushCallout(form?.name ? `${form.name} · Lv.${level}` : `万剑归宗 · Lv.${level}`, color)
     this.burst(HERO.x, HERO.y, color, 36); this.emit()
+  }
+  private fixedUltimateSpawn(visual: UltimateVisual, index: number, count: number, aimAngle: number): { x: number; y: number } {
+    const directionX = Math.cos(aimAngle); const directionY = Math.sin(aimAngle)
+    const normalX = -directionY; const normalY = directionX
+    const centeredIndex = index - (count - 1) / 2
+    const gap = visual === 'wave' ? 105 : visual === 'phoenix' ? 68 : visual === 'dragon' ? 0 : visual === 'meteor' ? 52 : 38
+    const behind = visual === 'meteor' ? 210 + (index % 4) * 10 : 58 + (index % 3) * 14
+    const cross = centeredIndex * gap
+    return {
+      x: Math.max(-55, Math.min(WIDTH + 55, HERO.x - directionX * behind + normalX * cross)),
+      y: Math.max(-55, Math.min(HEIGHT + 55, HERO.y - directionY * behind + normalY * cross)),
+    }
   }
   private ultimateProfile(form: number, level: number): UltimateProfile {
     const bonus = Math.max(0, level - 1)

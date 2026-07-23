@@ -234,6 +234,54 @@ describe('data-driven attack forms', () => {
     expect(game.ultimateProfile(1, 3).count).toBeGreaterThan(game.ultimateProfile(1, 1).count)
   })
 
+  it('aims every fixed-route ultimate along the mouse direction', () => {
+    const game = createGame() as any
+    const offAimTarget = game.makeEnemy(monster({ id: 'off-aim-target' }), 360, [])
+    offAimTarget.x = 980
+    offAimTarget.y = 360
+    game.enemies = [offAimTarget]
+    game.aimX = 170
+    game.aimY = 80
+
+    for (const form of [1, 2, 5, 8, 9]) {
+      game.stats.ultForm = form
+      game.ultTimer = 0
+      game.ultimateSwords = []
+      game.castUlt()
+
+      expect(game.ultimateSwords.length).toBeGreaterThan(0)
+      for (const strike of game.ultimateSwords) {
+        expect(strike.homing).toBe(false)
+        expect(strike.angle).toBeCloseTo(-Math.PI / 2, 5)
+        expect(strike.vy).toBeLessThan(0)
+        expect(Math.abs(strike.vx)).toBeLessThan(.001)
+      }
+    }
+  })
+
+  it('reports player-facing type, damage, and level values for all three growth routes', () => {
+    const game = createGame() as any
+    game.stats.attackForm = 3
+    game.attackFormLevels.set(3, 2)
+    game.stats.ultForm = 2
+    game.ultimateFormLevels.set(2, 3)
+    game.addWingmen(2)
+
+    const snap = game.snapshot()
+    expect(snap).toMatchObject({
+      projectileType: '形态3',
+      projectileDamage: 3.6,
+      projectileLevel: 2,
+      petType: '曜·焰牙、苏·青鸢',
+      petLevel: 1,
+      ultimateType: '式2',
+      ultimateLevel: 3,
+    })
+    expect(snap.petDamageMin).toBeGreaterThan(0)
+    expect(snap.petDamageMax).toBeGreaterThanOrEqual(snap.petDamageMin)
+    expect(snap.ultimateDamage).toBeGreaterThan(game.stats.ultDamage)
+  })
+
   it('creates distinct runtime behavior for every attack form', () => {
     const game = createGame() as any
     for (let form = 0; form <= 9; form++) {

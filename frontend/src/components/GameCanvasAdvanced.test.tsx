@@ -31,11 +31,22 @@ const snapshot = {
   bossName: '',
   bossHpFrac: 0,
   eliteAlive: 0,
+  projectileType: '却月弧光',
+  projectileDamage: 12.5,
+  projectileLevel: 2,
+  petType: '曜·焰牙',
+  petDamageMin: 7.2,
+  petDamageMax: 9.6,
+  petLevel: 3,
+  ultimateType: '天陨星火',
+  ultimateDamage: 486,
+  ultimateLevel: 4,
 }
 
 const start = vi.fn()
 const destroy = vi.fn()
 const togglePause = vi.fn()
+const pause = vi.fn()
 const resume = vi.fn()
 
 vi.mock('../game/enginePhaser', () => ({
@@ -49,6 +60,11 @@ vi.mock('../game/enginePhaser', () => ({
     togglePause: () => {
       togglePause()
       snapshot.status = snapshot.status === 'paused' ? 'playing' : 'paused'
+      callbacks.onState({ ...snapshot })
+    },
+    pause: () => {
+      pause()
+      snapshot.status = 'paused'
       callbacks.onState({ ...snapshot })
     },
     resume: () => {
@@ -68,6 +84,7 @@ describe('GameCanvasAdvanced boot flow', () => {
     start.mockClear()
     destroy.mockClear()
     togglePause.mockClear()
+    pause.mockClear()
     resume.mockClear()
     MockWangRongGame.mockClear()
     Object.assign(snapshot, { level: 1, status: 'playing', choices: [], wingmen: 0, spiritLevel: 0, partnerNames: [], bossAlive: 0, bossRaging: false, bossName: '', bossHpFrac: 0, eliteAlive: 0 })
@@ -80,11 +97,25 @@ describe('GameCanvasAdvanced boot flow', () => {
     expect(start).toHaveBeenCalledOnce()
   })
 
-  it('pauses from a visible battle control and resumes from the pause screen', async () => {
+  it('replaces the pause shortcut with a complete character sheet and keeps pause inside it', async () => {
     render(<GameCanvasAdvanced {...props} />)
 
-    fireEvent.click(await screen.findByRole('button', { name: '暂停战斗' }))
-    expect(togglePause).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: '暂停战斗' })).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: '人物属性' }))
+    const sheet = screen.getByRole('complementary', { name: '人物属性面板' })
+    expect(sheet).toHaveTextContent('却月弧光')
+    expect(sheet).toHaveTextContent('12.5')
+    expect(sheet).toHaveTextContent('Lv.2')
+    expect(sheet).toHaveTextContent('曜·焰牙')
+    expect(sheet).toHaveTextContent('7.2–9.6')
+    expect(sheet).toHaveTextContent('Lv.3')
+    expect(sheet).toHaveTextContent('天陨星火')
+    expect(sheet).toHaveTextContent('486')
+    expect(sheet).toHaveTextContent('Lv.4')
+
+    fireEvent.click(screen.getByRole('button', { name: '暂停战斗' }))
+    expect(pause).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('complementary', { name: '人物属性面板' })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '天幕仍在身后' })).toBeInTheDocument()
     expect(screen.getByText(/时间、魔潮与所有弹道都已停住/)).toBeInTheDocument()
     expect(screen.getByText(/继续守住阵眼/)).toBeInTheDocument()

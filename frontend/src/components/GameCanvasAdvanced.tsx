@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Crown, Flame, Pause, Play } from 'lucide-react'
+import { Crown, Flame, Pause, Play, UserRound, X } from 'lucide-react'
 import { WangRongGame, type GameSnapshot } from '../game/enginePhaser'
 import type { GameAudio } from '../game/audio'
 import type { GameConfig, HeroDef } from '../game/runtimeConfig'
@@ -14,6 +14,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
   const [bootState, setBootState] = useState<BootState>('booting')
   const [bootError, setBootError] = useState('')
   const [retryKey, setRetryKey] = useState(0)
+  const [showAttributes, setShowAttributes] = useState(false)
 
   useEffect(() => {
     if (!canvasRef.current) return
@@ -35,6 +36,10 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
       setBootState('error')
     }
   }, [retryKey, config, hero, audio])
+
+  useEffect(() => {
+    if (snap?.status === 'paused' || snap?.status === 'choosing' || snap?.status === 'victory' || snap?.status === 'gameover') setShowAttributes(false)
+  }, [snap?.status])
 
   const hp = snap?.crystalHp ?? 100
   const hpMax = snap?.crystalMax ?? 100
@@ -73,7 +78,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
         <div className="combat-assets">
           <span><b>{snap?.kills ?? 0}</b> 击杀</span>
           <span className="asset-projectile">弹道 · {snap?.attackFormName ?? '初式'} Lv.{snap?.attackFormLevel ?? 1}</span>
-          <span className="asset-ultimate">剑阵 · {snap?.ultimateFormName ?? '归宗'} Lv.{snap?.ultimateFormLevel ?? 1}</span>
+          <span className="asset-ultimate">大招 · {snap?.ultimateFormName ?? '归宗'} Lv.{snap?.ultimateFormLevel ?? 1}</span>
           <div className={`spirit-roster ${spiritNames.length ? 'is-awake' : ''}`} title={spiritNames.join('、')}>
             <SpiritSigil count={spiritNames.length} />
             <span><small>{spiritNames.length ? `灵宠 Lv.${snap?.spiritLevel ?? 1}` : '灵宠'}</small><b>{spiritNames[0] ? `${spiritNames[0]}${spiritNames.length > 1 ? ` 等${spiritNames.length}灵` : ''}` : '契约未启'}</b></span>
@@ -88,15 +93,15 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
         <div className="combat-command">
           <button
             type="button"
-            className={`pause-control ${isPaused ? 'is-paused' : ''}`}
-            onClick={() => gameRef.current?.togglePause()}
-            disabled={!canPause}
-            aria-label={isPaused ? '继续战斗' : '暂停战斗'}
-            aria-pressed={isPaused}
-            title={isPaused ? '继续战斗（P / Esc）' : '暂停战斗（P / Esc）'}
+            className={`stats-control ${showAttributes ? 'is-open' : ''}`}
+            onClick={() => setShowAttributes((open) => !open)}
+            aria-label="人物属性"
+            aria-expanded={showAttributes}
+            aria-controls="character-attributes"
+            title="查看人物属性"
           >
-            {isPaused ? <Play size={18} fill="currentColor" aria-hidden="true" /> : <Pause size={18} fill="currentColor" aria-hidden="true" />}
-            <span>{isPaused ? '继续' : '暂停'}</span>
+            <UserRound size={18} aria-hidden="true" />
+            <span>属性</span>
           </button>
           <button className={`ult ult-button ${ultReady ? 'ult-ready' : ''}`} onClick={() => gameRef.current?.castUltimate()} disabled={!ultReady} title="释放大招">
             <span className="ult-key">{ultReady ? 'R' : Math.ceil((1 - (snap?.ultFrac ?? 0)) * 8)}</span>
@@ -107,6 +112,60 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
 
       <div className="stage combat-viewport">
         <canvas ref={canvasRef} aria-label={`${hero.name}的却月战场`} />
+        {showAttributes && (
+          <aside id="character-attributes" className="character-sheet" aria-label="人物属性面板">
+            <header>
+              <div>
+                <p>出阵人物</p>
+                <h2>{hero.name} · Lv.{snap?.level ?? 1}</h2>
+              </div>
+              <button type="button" className="sheet-close" onClick={() => setShowAttributes(false)} aria-label="关闭人物属性">
+                <X size={18} aria-hidden="true" />
+              </button>
+            </header>
+            <table>
+              <thead>
+                <tr><th>路线</th><th>类型</th><th>伤害</th><th>等级</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th>子弹</th>
+                  <td>{snap?.projectileType ?? snap?.attackFormName ?? '初式'}</td>
+                  <td>{formatDamage(snap?.projectileDamage ?? 0)} <small>单发</small></td>
+                  <td>Lv.{snap?.projectileLevel ?? snap?.attackFormLevel ?? 1}</td>
+                </tr>
+                <tr>
+                  <th>灵宠</th>
+                  <td>{snap?.petType ?? (spiritNames.length ? spiritNames.join('、') : '尚未契约')}</td>
+                  <td>{formatDamageRange(snap?.petDamageMin ?? 0, snap?.petDamageMax ?? 0)} <small>单击</small></td>
+                  <td>Lv.{snap?.petLevel ?? snap?.spiritLevel ?? 0}</td>
+                </tr>
+                <tr>
+                  <th>大招</th>
+                  <td>{snap?.ultimateType ?? snap?.ultimateFormName ?? '万剑归宗'}</td>
+                  <td>{formatDamage(snap?.ultimateDamage ?? 0)} <small>整套直击</small></td>
+                  <td>Lv.{snap?.ultimateLevel ?? snap?.ultimateFormLevel ?? 1}</td>
+                </tr>
+              </tbody>
+            </table>
+            <footer>
+              <span>瞄准鼠标后释放大招</span>
+              <button
+                type="button"
+                className="sheet-pause"
+                onClick={() => {
+                  setShowAttributes(false)
+                  gameRef.current?.pause()
+                }}
+                disabled={!canPause}
+                aria-label="暂停战斗"
+              >
+                <Pause size={15} fill="currentColor" aria-hidden="true" />
+                暂停
+              </button>
+            </footer>
+          </aside>
+        )}
         {isPaused && (
           <div className="veil pause-veil">
             <div className="panel pause-panel">
@@ -202,6 +261,15 @@ function VictoryCinematic({ snap, onRestart }: { snap: GameSnapshot; onRestart: 
 
 function trackLabel(track: string): string {
   return ({ projectile: '攻击形态', tempo: '攻速', crit: '暴击', ultimate: '大招', barrier: '护盾', wingman: '灵宠', control: '控制', survival: '生存', economy: '成长', boss: '首领' } as Record<string, string>)[track] ?? track
+}
+
+function formatDamage(value: number): string {
+  return Number.isInteger(value) ? value.toLocaleString() : value.toLocaleString(undefined, { maximumFractionDigits: 1 })
+}
+
+function formatDamageRange(min: number, max: number): string {
+  if (min === max) return formatDamage(min)
+  return `${formatDamage(min)}–${formatDamage(max)}`
 }
 
 function SpiritSigil({ count }: { count: number }) {
