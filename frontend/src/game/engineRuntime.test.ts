@@ -1,5 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ELITE_AFFIX_POOL, enemySpriteFrameIndex, enemyVisualCategory, isCreatureVisualForm, isDemonVisualForm, WangRongGame } from './engineRuntime'
+import {
+  ELITE_AFFIX_POOL,
+  enemySpriteFrameIndex,
+  enemyVisualCategory,
+  HERO_SPRITE_BASE_HEIGHT,
+  HERO_SPRITE_SIZE_MULTIPLIER,
+  heroAttackDuration,
+  heroAttackPose,
+  isCreatureVisualForm,
+  isDemonVisualForm,
+  WangRongGame,
+} from './engineRuntime'
 import { gameConfigFixture, heroFixture } from '../test/gameConfigFixture'
 import type { GameConfig, MonsterDef, SkillDef } from './runtimeConfig'
 
@@ -37,6 +48,37 @@ function monster(overrides: Partial<MonsterDef> = {}): MonsterDef {
 }
 
 describe('data-driven attack forms', () => {
+  it('renders every playable hero at exactly half the previous atlas height', () => {
+    expect(HERO_SPRITE_SIZE_MULTIPLIER).toBe(.5)
+    expect(HERO_SPRITE_BASE_HEIGHT * HERO_SPRITE_SIZE_MULTIPLIER).toBe(56)
+  })
+
+  it('gives every hero a readable windup, strike, and recovery instead of a static firing pose', () => {
+    for (const attackKind of ['wave', 'laser', 'sword'] as const) {
+      const duration = heroAttackDuration(attackKind)
+      const windup = heroAttackPose(attackKind, duration - 1)
+      const strike = heroAttackPose(attackKind, Math.ceil(duration * .55))
+      const recovery = heroAttackPose(attackKind, Math.ceil(duration * .2))
+
+      expect(windup.phase).toBe('windup')
+      expect(windup.offsetX).toBeLessThan(0)
+      expect(strike.phase).toBe('strike')
+      expect(strike.trailAlpha).toBeGreaterThan(.2)
+      expect(strike.scaleX).toBeGreaterThan(1)
+      expect(recovery.phase).toBe('recovery')
+      expect(recovery.progress).toBeGreaterThan(strike.progress)
+    }
+  })
+
+  it('uses hero-specific attack timing whenever a shot is fired', () => {
+    for (const attackKind of ['wave', 'laser', 'sword'] as const) {
+      const hero = gameConfigFixture.heroes.find((candidate) => candidate.attackKind === attackKind)!
+      const game = createGame(config, hero) as any
+      game.fireAttack()
+      expect(game.heroAttackFrames).toBe(heroAttackDuration(attackKind))
+    }
+  })
+
   it('freezes the simulation while paused and resumes from the same frame', () => {
     const game = createGame() as any
     game.playFrames = 120
@@ -529,7 +571,7 @@ describe('data-driven attack forms', () => {
     expect(ctx.stroke).toHaveBeenCalledTimes(2)
   })
 
-  it('renders the generated rain-soaked battlefield when its image is ready', () => {
+  it('renders the clean generated battlefield without a procedural rain overlay', () => {
     const game = createGame() as any
     const background = { complete: true, naturalWidth: 1672 }
     const ctx = {
@@ -540,7 +582,8 @@ describe('data-driven attack forms', () => {
     game.battlefieldImage = background
     game.drawArena()
     expect(ctx.drawImage).toHaveBeenCalledWith(background, 0, 0, 1280, 720)
-    expect(ctx.stroke).toHaveBeenCalledTimes(1)
+    expect(ctx.stroke).not.toHaveBeenCalled()
+    expect(ctx.fillRect).toHaveBeenCalledTimes(2)
   })
 
   it('keeps the staged sword formation within its simulation budget without losing damage', () => {

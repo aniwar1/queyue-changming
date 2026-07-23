@@ -25,6 +25,92 @@ const HERO_SPRITE_FRAMES: Record<HeroDef['attackKind'], SpriteFrame> = {
   sword: { x: 1107, y: 160, width: 548, height: 607 },
 }
 
+export const HERO_SPRITE_BASE_HEIGHT = 112
+export const HERO_SPRITE_SIZE_MULTIPLIER = .5
+
+const HERO_ATTACK_DURATIONS: Record<HeroDef['attackKind'], number> = {
+  wave: 16,
+  laser: 14,
+  sword: 20,
+}
+
+export interface HeroAttackPose {
+  active: boolean
+  phase: 'idle' | 'windup' | 'strike' | 'recovery'
+  progress: number
+  offsetX: number
+  offsetY: number
+  rotation: number
+  scaleX: number
+  scaleY: number
+  trailAlpha: number
+}
+
+export function heroAttackDuration(attackKind: HeroDef['attackKind']): number {
+  return HERO_ATTACK_DURATIONS[attackKind]
+}
+
+function easeOutQuart(value: number): number {
+  return 1 - Math.pow(1 - Math.max(0, Math.min(1, value)), 4)
+}
+
+export function heroAttackPose(attackKind: HeroDef['attackKind'], framesRemaining: number): HeroAttackPose {
+  if (framesRemaining <= 0) {
+    return { active: false, phase: 'idle', progress: 0, offsetX: 0, offsetY: 0, rotation: 0, scaleX: 1, scaleY: 1, trailAlpha: 0 }
+  }
+
+  const duration = heroAttackDuration(attackKind)
+  const progress = Math.max(0, Math.min(1, 1 - framesRemaining / duration))
+  const windupX = attackKind === 'laser' ? -4 : attackKind === 'sword' ? -8 : -7
+  const strikeX = attackKind === 'laser' ? -12 : attackKind === 'sword' ? 20 : 15
+  const windupRotation = attackKind === 'laser' ? .045 : attackKind === 'sword' ? -.15 : -.09
+  const strikeRotation = attackKind === 'laser' ? -.035 : attackKind === 'sword' ? .22 : .15
+
+  if (progress < .24) {
+    const amount = easeOutQuart(progress / .24)
+    return {
+      active: true,
+      phase: 'windup',
+      progress,
+      offsetX: windupX * amount,
+      offsetY: 2.5 * amount,
+      rotation: windupRotation * amount,
+      scaleX: 1 - .07 * amount,
+      scaleY: 1 + .06 * amount,
+      trailAlpha: 0,
+    }
+  }
+
+  if (progress < .58) {
+    const amount = easeOutQuart((progress - .24) / .34)
+    const impact = Math.sin(Math.PI * Math.min(1, (progress - .24) / .34))
+    return {
+      active: true,
+      phase: 'strike',
+      progress,
+      offsetX: windupX + (strikeX - windupX) * amount,
+      offsetY: -3.5 * impact,
+      rotation: windupRotation + (strikeRotation - windupRotation) * amount,
+      scaleX: 1 + (attackKind === 'laser' ? .08 : .18) * impact,
+      scaleY: 1 - (attackKind === 'laser' ? .05 : .1) * impact,
+      trailAlpha: impact,
+    }
+  }
+
+  const amount = easeOutQuart((progress - .58) / .42)
+  return {
+    active: true,
+    phase: 'recovery',
+    progress,
+    offsetX: strikeX * (1 - amount),
+    offsetY: -2 * (1 - amount),
+    rotation: strikeRotation * (1 - amount),
+    scaleX: 1 + .06 * (1 - amount),
+    scaleY: 1 - .035 * (1 - amount),
+    trailAlpha: .24 * (1 - amount),
+  }
+}
+
 const MONSTER_SPRITE_FRAMES: readonly SpriteFrame[] = [
   { x: 58, y: 29, width: 455, height: 406 },
   { x: 607, y: 33, width: 432, height: 408 },
@@ -921,7 +1007,7 @@ export class WangRongGame {
   private fireAttack(): void {
     const form = this.stats.attackForm
     const angle = Math.atan2(this.aimY - HERO.y, this.aimX - HERO.x)
-    this.heroAttackFrames = this.hero.visualProfile.silhouette === 'swordsman' ? 18 : 9; this.heroAttackAngle = angle
+    this.heroAttackFrames = heroAttackDuration(this.hero.attackKind); this.heroAttackAngle = angle
     const mode = this.attackModes.get(form)
     this.audio?.play(mode?.soundCue ?? (form === 8 ? 'laser_fire' : form === 2 || form === 9 ? 'sword_fire' : 'wave_fire'))
     if (form === 8) { this.fireLaser(angle); return }
@@ -1404,15 +1490,8 @@ export class WangRongGame {
     const c = this.ctx
     if (imageReady(this.battlefieldImage)) {
       c.drawImage(this.battlefieldImage, 0, 0, WIDTH, HEIGHT)
-      c.fillStyle = 'rgba(5,17,20,.14)'; c.fillRect(0, 0, WIDTH, HEIGHT)
-      c.fillStyle = 'rgba(106,25,29,.22)'; c.fillRect(WIDTH - 18, 0, 18, HEIGHT)
-      c.strokeStyle = 'rgba(181,211,218,.14)'; c.lineWidth = 1; c.beginPath()
-      for (let index = 0; index < 64; index++) {
-        const x = (index * 149 + this.tick * 4) % (WIDTH + 80) - 40
-        const y = (index * 83 + this.tick * 7) % (HEIGHT + 80) - 40
-        c.moveTo(x, y); c.lineTo(x - 10, y + 22)
-      }
-      c.stroke()
+      c.fillStyle = 'rgba(5,17,20,.08)'; c.fillRect(0, 0, WIDTH, HEIGHT)
+      c.fillStyle = 'rgba(106,25,29,.18)'; c.fillRect(WIDTH - 14, 0, 14, HEIGHT)
       return
     }
     c.fillStyle = PAL.lane; c.fillRect(0, 0, WIDTH, HEIGHT)
@@ -1427,11 +1506,12 @@ export class WangRongGame {
   private drawHero(): void {
     if (this.drawHeroSprite()) return
     const c = this.ctx; const aimAngle = Math.atan2(this.aimY - HERO.y, this.aimX - HERO.x); const facing: -1 | 1 = Math.cos(aimAngle) < 0 ? -1 : 1
-    const battleScale = Math.max(.64, Math.min(.9, Number(this.hero.visualProfile.battle_scale ?? .78))); const scale = .86 * battleScale
+    const battleScale = Math.max(.64, Math.min(.9, Number(this.hero.visualProfile.battle_scale ?? .78))); const scale = .86 * battleScale * HERO_SPRITE_SIZE_MULTIPLIER
     const silhouette = this.hero.visualProfile.silhouette; const actionAim = this.heroAttackFrames > 0 ? this.heroAttackAngle : aimAngle
     const localAim = Math.max(-.92, Math.min(.92, Math.atan2(Math.sin(actionAim), Math.abs(Math.cos(actionAim)))))
-    const swingProgress = this.heroAttackFrames > 0 ? 1 - this.heroAttackFrames / (silhouette === 'swordsman' ? 18 : 9) : 0
-    c.save(); c.translate(HERO.x, HERO.y); c.scale(facing * scale, scale); c.lineCap = 'round'; c.lineJoin = 'round'
+    const attackPose = heroAttackPose(this.hero.attackKind, this.heroAttackFrames)
+    const swingProgress = attackPose.progress
+    c.save(); c.translate(HERO.x + attackPose.offsetX * facing, HERO.y + attackPose.offsetY); c.rotate(attackPose.rotation * facing); c.scale(facing * scale * attackPose.scaleX, scale * attackPose.scaleY); c.lineCap = 'round'; c.lineJoin = 'round'
     c.fillStyle = 'rgba(0,0,0,.44)'; c.beginPath(); c.ellipse(0, 19, 18, 5, 0, 0, Math.PI * 2); c.fill()
 
     if (silhouette === 'swordsman') {
@@ -1480,33 +1560,57 @@ export class WangRongGame {
     const aimAngle = Math.atan2(this.aimY - HERO.y, this.aimX - HERO.x)
     const facing = Math.cos(aimAngle) < 0 ? -1 : 1
     const battleScale = Math.max(.64, Math.min(.9, Number(this.hero.visualProfile.battle_scale ?? .78)))
-    const attackProgress = this.heroAttackFrames > 0
-      ? 1 - this.heroAttackFrames / (this.hero.visualProfile.silhouette === 'swordsman' ? 18 : 9)
-      : 0
-    const attackLift = this.heroAttackFrames > 0 ? Math.sin(Math.PI * attackProgress) : 0
-    const targetHeight = 112 * (battleScale / .78)
+    const pose = heroAttackPose(this.hero.attackKind, this.heroAttackFrames)
+    const targetHeight = HERO_SPRITE_BASE_HEIGHT * HERO_SPRITE_SIZE_MULTIPLIER * (battleScale / .78)
     const targetWidth = targetHeight * frame.width / frame.height
 
     c.save()
     c.translate(HERO.x, HERO.y)
-    c.fillStyle = 'rgba(2,8,9,.5)'; c.beginPath(); c.ellipse(0, 25, 31, 8, 0, 0, Math.PI * 2); c.fill()
-    c.globalAlpha = .16 + attackLift * .16
-    c.fillStyle = this.hero.accentColor; c.beginPath(); c.arc(0, -15, 45 + attackLift * 8, 0, Math.PI * 2); c.fill()
-    c.globalAlpha = 1
+    c.fillStyle = 'rgba(2,8,9,.5)'; c.beginPath(); c.ellipse(0, 14, 17, 4.5, 0, 0, Math.PI * 2); c.fill()
+    c.globalAlpha = pose.active ? .12 + pose.trailAlpha * .16 : .08
+    c.fillStyle = this.hero.accentColor; c.beginPath(); c.arc(0, -7, 25 + pose.trailAlpha * 5, 0, Math.PI * 2); c.fill()
+    c.restore()
+
+    c.save()
+    c.translate(HERO.x + pose.offsetX * facing, HERO.y + pose.offsetY)
     c.scale(facing, 1)
-    c.rotate((this.hero.visualProfile.silhouette === 'swordsman' ? -.045 : .018) * attackLift * facing)
-    c.translate(this.hero.visualProfile.silhouette === 'engineer' ? -attackLift * 4 : 0, -attackLift * 2)
+    c.rotate(pose.rotation)
+    c.scale(pose.scaleX, pose.scaleY)
+    if (pose.trailAlpha > .08) {
+      c.save()
+      c.translate(-15 * pose.trailAlpha, 0)
+      c.globalAlpha = .13 + pose.trailAlpha * .16
+      c.shadowColor = this.hero.accentColor
+      c.shadowBlur = 12
+      c.drawImage(
+        this.heroAtlasImage,
+        frame.x, frame.y, frame.width, frame.height,
+        -targetWidth / 2, 14 - targetHeight, targetWidth, targetHeight,
+      )
+      c.restore()
+    }
+    c.globalAlpha = 1
     c.drawImage(
       this.heroAtlasImage,
       frame.x, frame.y, frame.width, frame.height,
-      -targetWidth / 2, 28 - targetHeight, targetWidth, targetHeight,
+      -targetWidth / 2, 14 - targetHeight, targetWidth, targetHeight,
     )
-    if (this.heroAttackFrames > 0 && this.hero.visualProfile.silhouette === 'swordsman') {
-      c.globalAlpha = .62; c.strokeStyle = this.hero.accentColor; c.lineWidth = 5
-      c.beginPath(); c.arc(3, -14, 57, -.92, .72); c.stroke()
-      c.globalAlpha = .8; c.strokeStyle = PAL.paper; c.lineWidth = 1.5; c.stroke()
-    } else if (this.heroAttackFrames > 0 && this.hero.visualProfile.silhouette === 'engineer') {
-      c.globalAlpha = .82; c.fillStyle = PAL.paper; c.beginPath(); c.arc(targetWidth * .48, -19, 5 + attackLift * 5, 0, Math.PI * 2); c.fill()
+    if (pose.active && this.hero.attackKind === 'sword') {
+      c.globalAlpha = .28 + pose.trailAlpha * .58; c.strokeStyle = this.hero.accentColor; c.lineWidth = 7
+      c.beginPath(); c.arc(4, -8, 39, -.98, .82); c.stroke()
+      c.globalAlpha = .72 + pose.trailAlpha * .25; c.strokeStyle = PAL.paper; c.lineWidth = 1.7; c.stroke()
+    } else if (pose.active && this.hero.attackKind === 'laser') {
+      const muzzleX = targetWidth * .49
+      c.globalAlpha = .28 + pose.trailAlpha * .66; c.fillStyle = this.hero.accentColor; c.beginPath(); c.arc(muzzleX, -10, 10 + pose.trailAlpha * 7, 0, Math.PI * 2); c.fill()
+      c.globalAlpha = .95; c.fillStyle = PAL.paper; c.beginPath(); c.arc(muzzleX, -10, 3.5 + pose.trailAlpha * 3, 0, Math.PI * 2); c.fill()
+      c.globalAlpha = .25 + pose.trailAlpha * .45; c.strokeStyle = this.hero.accentColor; c.lineWidth = 2
+      c.beginPath(); c.moveTo(-targetWidth * .5, -2); c.lineTo(-targetWidth * .82, -7); c.moveTo(-targetWidth * .45, 4); c.lineTo(-targetWidth * .72, 8); c.stroke()
+    } else if (pose.active) {
+      c.globalAlpha = .24 + pose.trailAlpha * .58; c.strokeStyle = this.hero.accentColor; c.lineWidth = 8
+      c.beginPath(); c.arc(11, -7, 34, -.92, .9); c.stroke()
+      c.globalAlpha = .72 + pose.trailAlpha * .22; c.strokeStyle = PAL.paper; c.lineWidth = 1.6; c.stroke()
+      c.globalAlpha = .22 + pose.trailAlpha * .48; c.strokeStyle = PAL.gold; c.lineWidth = 2
+      c.beginPath(); c.moveTo(-16, -23); c.lineTo(-33, -30); c.moveTo(-19, -9); c.lineTo(-40, -10); c.stroke()
     }
     c.restore()
     return true
