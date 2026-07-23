@@ -1,5 +1,5 @@
 /**
- * 王荣荣耀 — a 王者荣耀-flavored crystal-defense arena, drawn on a 2D canvas.
+ * 却月长明：a Chinese-fantasy crystal-defense arena drawn on a 2D canvas.
  *
  * Framework-free: React mounts it, hands it a canvas, and subscribes to snapshots. The engine owns
  * its requestAnimationFrame loop, input (aim + hold-to-fire, ultimate), and rendering.

@@ -118,7 +118,7 @@ export default function App() {
           <span className="brand-mark" aria-hidden="true">荣</span>
           <div>
             <p className="eyebrow">却月阵图 · 高地守御</p>
-            <h1 className="wordmark">王荣荣耀</h1>
+            <h1 className="wordmark">却月长明</h1>
           </div>
         </div>
         <p className="tagline">北门未破，钥匙却已入城。</p>
@@ -163,7 +163,7 @@ function MissionBrief({ ready, error, onRetry, onPlay }: { ready: boolean; error
       <div className="mission-copy">
         <div className="mission-signal"><Radio size={15} aria-hidden="true" />{error ? '阵图未就绪' : ready ? '烽燧已明，可以入阵' : '正在校验阵图'}</div>
         <p className="mission-kicker">卷一 · 却月</p>
-        <h2 id="mission-title">却月长明</h2>
+        <h2 id="mission-title">北门七息</h2>
         <p className="mission-lead">
           敌军没有破门，却把开门的钥匙送进了北门。守城的人，只剩三个。
         </p>

@@ -16,6 +16,9 @@ describe('App without the score ledger', () => {
     render(<App />)
 
     expect(await screen.findByRole('button', { name: '展开战卷' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '却月长明' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: '北门七息' })).toBeInTheDocument()
+    expect(screen.queryByText('王荣荣耀')).not.toBeInTheDocument()
     expect(screen.getByRole('img', { name: '月下城关前并肩而立的女将、机关师与剑客' })).toBeInTheDocument()
     expect(screen.getByText('敌军没有破门，却把开门的钥匙送进了北门。守城的人，只剩三个。')).toBeInTheDocument()
     expect(screen.queryByText(/夜先学会了哭|长夜已经到了门前|月从人间升起|三盏命火/)).not.toBeInTheDocument()
