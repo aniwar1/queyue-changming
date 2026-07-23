@@ -14,7 +14,7 @@ const MAX_TRACES = 72
 const MAX_RINGS = 36
 const COLLISION_CELL = 96
 
-export type Status = 'playing' | 'choosing' | 'gameover' | 'victory'
+export type Status = 'playing' | 'paused' | 'choosing' | 'gameover' | 'victory'
 type StagePhase = 'break' | 'minions' | 'boss' | 'final'
 type EnemyKind = 'minion' | 'boss'
 type BoltKind = 'skill' | 'auto' | 'wingman'
@@ -247,6 +247,7 @@ export class WangRongGame {
   }
   destroy(): void {
     cancelAnimationFrame(this.raf)
+    this.audio?.setPaused(false)
     this.canvas.removeEventListener('pointerdown', this.onDown)
     this.canvas.removeEventListener('pointermove', this.onMove)
     window.removeEventListener('pointerup', this.onUp)
@@ -254,6 +255,7 @@ export class WangRongGame {
     this.canvas.removeEventListener('contextmenu', this.onContext)
   }
   restart(): void {
+    this.audio?.setPaused(false)
     this.status = 'playing'; this.stagePhase = 'break'; this.stageIndex = 0; this.stage = this.config.stages[0]; this.stageTimer = 8
     this.minionsLeft = 0; this.spawnTimer = 0; this.bossSpawned = false; this.score = 0; this.kills = 0; this.playFrames = 0; this.tick = 0
     this.enemies = []; this.bolts = []; this.enemyBolts = []; this.ultimateSwords = []; this.particles = []; this.rings = []; this.traces = []; this.callouts = []; this.wingmen = []
@@ -284,6 +286,18 @@ export class WangRongGame {
     }
   }
   castUltimate(): void { this.castUlt() }
+  pause(): void {
+    if (this.status !== 'playing') return
+    this.status = 'paused'; this.firing = false; this.audio?.setPaused(true); this.emit()
+  }
+  resume(): void {
+    if (this.status !== 'paused') return
+    this.status = 'playing'; this.audio?.setPaused(false); this.emit()
+  }
+  togglePause(): void {
+    if (this.status === 'paused') this.resume()
+    else this.pause()
+  }
   selectSkill(skillId: string): void {
     if (this.status !== 'choosing') return
     const skill = this.choices.find((choice) => choice.id === skillId)
@@ -319,7 +333,7 @@ export class WangRongGame {
     this.barrierCooldown = 0; this.barrierCooldownBase = 540; this.barrierThorns = 4; this.barrierRegen = 0; this.barrierSlow = 0
   }
   private phaseText(): string {
-    if (this.status === 'choosing') return '升级'; if (this.status === 'victory') return '通关'
+    if (this.status === 'paused') return '暂停'; if (this.status === 'choosing') return '升级'; if (this.status === 'victory') return '通关'
     if (this.stagePhase === 'break') return '准备'; if (this.stagePhase === 'minions') return '敌群'; if (this.stagePhase === 'boss') return '首领'; return '最终战'
   }
   private emit(): void { this.cb.onState(this.snapshot()) }
@@ -336,6 +350,9 @@ export class WangRongGame {
   private onUp = (): void => { this.firing = false }
   private onContext = (event: Event): void => event.preventDefault()
   private onKey = (event: KeyboardEvent): void => {
+    if ((this.status === 'playing' || this.status === 'paused') && (event.code === 'Escape' || event.code === 'KeyP')) {
+      event.preventDefault(); this.togglePause(); return
+    }
     if (this.status === 'playing' && (event.code === 'Space' || event.code === 'KeyR')) { event.preventDefault(); this.castUlt() }
   }
   private worldPoint(event: PointerEvent): { x: number; y: number } {
@@ -896,6 +913,7 @@ export class WangRongGame {
   }
 
   private update(): void {
+    if (this.status === 'paused') return
     this.tick++; this.updateEffects(); if (this.heroAttackFrames > 0) this.heroAttackFrames--
     if (this.status !== 'playing') return
     this.playFrames++; if (this.ultTimer > 0) this.ultTimer--; this.updateBarrier(); this.updateStage()

@@ -37,6 +37,27 @@ function monster(overrides: Partial<MonsterDef> = {}): MonsterDef {
 }
 
 describe('data-driven attack forms', () => {
+  it('freezes the simulation while paused and resumes from the same frame', () => {
+    const game = createGame() as any
+    game.playFrames = 120
+    game.tick = 240
+    game.heroAttackFrames = 5
+
+    game.pause()
+    expect(game.snapshot()).toMatchObject({ status: 'paused', seconds: 2, stagePhase: '暂停' })
+    game.update()
+    expect(game.playFrames).toBe(120)
+    expect(game.tick).toBe(240)
+    expect(game.heroAttackFrames).toBe(5)
+
+    game.resume()
+    game.update()
+    expect(game.snapshot().status).toBe('playing')
+    expect(game.playFrames).toBe(121)
+    expect(game.tick).toBe(241)
+    expect(game.heroAttackFrames).toBe(4)
+  })
+
   it('halves the base attack cadence while preserving fire-rate upgrades', () => {
     const game = createGame() as any
     expect(game.fireCd()).toBe(22)

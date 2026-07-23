@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Crown, Flame } from 'lucide-react'
+import { Crown, Flame, Pause, Play } from 'lucide-react'
 import { WangRongGame, type GameSnapshot } from '../game/enginePhaser'
 import type { GameAudio } from '../game/audio'
 import type { GameConfig, HeroDef } from '../game/runtimeConfig'
@@ -43,6 +43,8 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
   const nextXp = snap?.nextXp ?? 1
   const xpFrac = Math.max(0, Math.min(1, xp / nextXp))
   const ultReady = (snap?.ultFrac ?? 0) >= 1 && snap?.status === 'playing'
+  const isPaused = snap?.status === 'paused'
+  const canPause = snap?.status === 'playing' || isPaused
   const spiritNames = snap?.partnerNames ?? []
   const bossPresent = (snap?.bossAlive ?? 0) > 0
 
@@ -83,14 +85,43 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
           <span><small>{bossPresent ? (snap?.bossRaging ? '红怒形态' : '首领来袭') : `${snap?.eliteAlive ?? 0} 精英在场`}</small><b>{bossPresent ? snap?.bossName : '精英警戒'}</b></span>
           {bossPresent && <i><em style={{ width: `${Math.max(0, Math.min(1, snap?.bossHpFrac ?? 0)) * 100}%` }} /></i>}
         </div>
-        <button className={`ult ult-button ${ultReady ? 'ult-ready' : ''}`} onClick={() => gameRef.current?.castUltimate()} disabled={!ultReady} title="释放大招">
-          <span className="ult-key">{ultReady ? 'R' : Math.ceil((1 - (snap?.ultFrac ?? 0)) * 8)}</span>
-          <span className="ult-copy"><small>{snap?.ultimateFormName ?? '万剑归宗'} Lv.{snap?.ultimateFormLevel ?? 1}</small><b>{ultReady ? '可释放' : '剑阵蓄势'}</b></span>
-        </button>
+        <div className="combat-command">
+          <button
+            type="button"
+            className={`pause-control ${isPaused ? 'is-paused' : ''}`}
+            onClick={() => gameRef.current?.togglePause()}
+            disabled={!canPause}
+            aria-label={isPaused ? '继续战斗' : '暂停战斗'}
+            aria-pressed={isPaused}
+            title={isPaused ? '继续战斗（P / Esc）' : '暂停战斗（P / Esc）'}
+          >
+            {isPaused ? <Play size={18} fill="currentColor" aria-hidden="true" /> : <Pause size={18} fill="currentColor" aria-hidden="true" />}
+            <span>{isPaused ? '继续' : '暂停'}</span>
+          </button>
+          <button className={`ult ult-button ${ultReady ? 'ult-ready' : ''}`} onClick={() => gameRef.current?.castUltimate()} disabled={!ultReady} title="释放大招">
+            <span className="ult-key">{ultReady ? 'R' : Math.ceil((1 - (snap?.ultFrac ?? 0)) * 8)}</span>
+            <span className="ult-copy"><small>{snap?.ultimateFormName ?? '万剑归宗'} Lv.{snap?.ultimateFormLevel ?? 1}</small><b>{ultReady ? '可释放' : '剑阵蓄势'}</b></span>
+          </button>
+        </div>
       </header>
 
       <div className="stage combat-viewport">
         <canvas ref={canvasRef} aria-label={`${hero.name}的却月战场`} />
+        {isPaused && (
+          <div className="veil pause-veil">
+            <div className="panel pause-panel">
+              <p className="panel-kicker">却月闸 · 战局暂止</p>
+              <h2>城门仍在身后</h2>
+              <p className="sub">时间、敌军与所有弹道都已停住。准备好后，继续守住水门。</p>
+              <div className="panel-actions">
+                <button className="btn" type="button" onClick={() => gameRef.current?.resume()}>
+                  <Play size={17} fill="currentColor" aria-hidden="true" />
+                  继续守城
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         {snap?.status === 'choosing' && (
           <div className="veil">
             <div className="panel skill-panel">
@@ -122,7 +153,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
         )}
       </div>
       <footer className="combat-hints" aria-label="操作提示">
-        <span><kbd>按住</kbd> 连续攻击</span><span><kbd>R / 空格</kbd> 释放大招</span><span><kbd>每 3 级</kbd> 三轨专精</span>
+        <span><kbd>按住</kbd> 连续攻击</span><span><kbd>R / 空格</kbd> 释放大招</span><span><kbd>P / Esc</kbd> 暂停</span><span><kbd>每 3 级</kbd> 三轨专精</span>
       </footer>
     </section>
   )

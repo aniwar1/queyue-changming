@@ -12,6 +12,7 @@ export class GameAudio {
   private noiseBuffers = new Map<number, AudioBuffer>()
   private musicTimer: number | null = null
   private musicStep = 0
+  private paused = false
   private listeners = new Set<MusicStateListener>()
   musicEnabled = true
   sfxEnabled = true
@@ -71,8 +72,13 @@ export class GameAudio {
     this.notify()
   }
 
+  setPaused(paused: boolean): void {
+    this.paused = paused
+    if (this.master) this.master.gain.setTargetAtTime(paused ? 0 : 0.82, this.ctx?.currentTime ?? 0, 0.035)
+  }
+
   play(event: string): void {
-    if (!this.ctx || !this.sfxBus || !this.sfxEnabled) return
+    if (this.paused || !this.ctx || !this.sfxBus || !this.sfxEnabled) return
     const cue = this.cueByEvent.get(event)
     if (!cue) return
     const nowMs = performance.now()
@@ -106,7 +112,7 @@ export class GameAudio {
   }
 
   private musicNote(midi: number, volume: number, duration: number, wave: OscillatorType): void {
-    if (!this.ctx || !this.musicBus || !this.musicEnabled) return
+    if (this.paused || !this.ctx || !this.musicBus || !this.musicEnabled) return
     const now = this.ctx.currentTime
     const osc = this.ctx.createOscillator()
     const gain = this.ctx.createGain()

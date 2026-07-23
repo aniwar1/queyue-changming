@@ -35,6 +35,8 @@ const snapshot = {
 
 const start = vi.fn()
 const destroy = vi.fn()
+const togglePause = vi.fn()
+const resume = vi.fn()
 
 vi.mock('../game/enginePhaser', () => ({
   WangRongGame: vi.fn().mockImplementation((_canvas, callbacks) => ({
@@ -44,6 +46,16 @@ vi.mock('../game/enginePhaser', () => ({
       callbacks.onState(snapshot)
     },
     destroy,
+    togglePause: () => {
+      togglePause()
+      snapshot.status = snapshot.status === 'paused' ? 'playing' : 'paused'
+      callbacks.onState({ ...snapshot })
+    },
+    resume: () => {
+      resume()
+      snapshot.status = 'playing'
+      callbacks.onState({ ...snapshot })
+    },
     restart: vi.fn(),
     castUltimate: vi.fn(),
     selectSkill: vi.fn(),
@@ -55,6 +67,8 @@ describe('GameCanvasAdvanced boot flow', () => {
   beforeEach(() => {
     start.mockClear()
     destroy.mockClear()
+    togglePause.mockClear()
+    resume.mockClear()
     MockWangRongGame.mockClear()
     Object.assign(snapshot, { level: 1, status: 'playing', choices: [], wingmen: 0, spiritLevel: 0, partnerNames: [], bossAlive: 0, bossRaging: false, bossName: '', bossHpFrac: 0, eliteAlive: 0 })
   })
@@ -64,6 +78,19 @@ describe('GameCanvasAdvanced boot flow', () => {
 
     expect(await screen.findByText('王荣荣 已出阵')).toBeInTheDocument()
     expect(start).toHaveBeenCalledOnce()
+  })
+
+  it('pauses from a visible battle control and resumes from the pause screen', async () => {
+    render(<GameCanvasAdvanced {...props} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '暂停战斗' }))
+    expect(togglePause).toHaveBeenCalledOnce()
+    expect(screen.getByRole('heading', { name: '城门仍在身后' })).toBeInTheDocument()
+    expect(screen.getByText(/时间、敌军与所有弹道都已停住/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '继续守城' }))
+    expect(resume).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('heading', { name: '城门仍在身后' })).not.toBeInTheDocument()
   })
 
   it('shows a recoverable error when the engine cannot start', async () => {

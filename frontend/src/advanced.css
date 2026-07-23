@@ -391,7 +391,48 @@
   font-size: 13px;
 }
 
+.combat-command {
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+}
+
+.pause-control {
+  min-width: 54px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  padding: 6px 8px;
+  color: var(--gold-soft);
+  background: var(--surface-2);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 160ms var(--ease), background-color 160ms var(--ease), color 160ms var(--ease);
+}
+
+.pause-control:hover:not(:disabled),
+.pause-control.is-paused {
+  border-color: var(--gold);
+  color: var(--gold-ink);
+  background: var(--gold);
+}
+
+.pause-control:disabled {
+  cursor: not-allowed;
+  opacity: .42;
+}
+
+.pause-control span {
+  font-size: 9px;
+  font-weight: 850;
+}
+
 .ult {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -446,6 +487,15 @@
 
 .combat-viewport {
   min-height: 320px;
+}
+
+.pause-veil {
+  z-index: 110;
+  background: oklch(0.09 0.018 168 / .9);
+}
+
+.pause-panel {
+  border-color: oklch(0.68 0.09 75 / .72);
 }
 
 .combat-hints {
@@ -831,12 +881,35 @@ kbd {
   }
 
   .boot-status,
-  .ult {
-    min-height: 50px;
+  .combat-command {
+    position: fixed;
+    z-index: 42;
+    top: 8px;
+    right: 184px;
+    left: 8px;
+    min-height: 38px;
+    gap: 5px;
   }
 
-  .ult {
-    grid-column: 1 / -1;
+  .pause-control {
+    min-width: 64px;
+    flex-direction: row;
+    gap: 6px;
+    padding: 5px 7px;
+  }
+
+  .combat-command .ult {
+    min-width: 0;
+    padding: 4px 7px;
+  }
+
+  .combat-command .ult-key {
+    width: 28px;
+    height: 28px;
+  }
+
+  .combat-command .ult-copy small {
+    display: none;
   }
 
   .combat-meter {
