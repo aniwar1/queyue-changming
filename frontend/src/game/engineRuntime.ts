@@ -782,10 +782,11 @@ export class WangRongGame {
     }
   }
   private fireLaser(angle: number): void {
-    const end = { x: HERO.x + Math.cos(angle) * 1200, y: HERO.y + Math.sin(angle) * 1200 }
+    const maxEnd = { x: HERO.x + Math.cos(angle) * 1200, y: HERO.y + Math.sin(angle) * 1200 }
     const width = (6 + Math.min(4, this.stats.multishot)) * this.stats.projectileScale
     const color = this.attackColor()
-    const target = this.firstEnemyOnBeam(end, width)
+    const collision = this.firstLaserCollision(maxEnd, width)
+    const target = collision.target
     if (target) {
       this.damageEnemy(target, this.stats.boltDamage, color)
       const transfers = Math.max(0, Math.floor(this.stats.boltPierce))
@@ -795,21 +796,26 @@ export class WangRongGame {
       }
     }
     const before = this.enemyBolts.length
-    this.enemyBolts = this.enemyBolts.filter((bolt) => { const hitRadius = bolt.r + width; return this.distanceToSegmentSq(bolt.x, bolt.y, HERO.x, HERO.y, end.x, end.y) > hitRadius * hitRadius })
-    if (this.enemyBolts.length < before) this.burst(HERO.x + Math.cos(angle) * 360, HERO.y + Math.sin(angle) * 360, PAL.gold, 10)
+    this.enemyBolts = this.enemyBolts.filter((bolt) => { const hitRadius = bolt.r + width; return this.distanceToSegmentSq(bolt.x, bolt.y, HERO.x, HERO.y, collision.end.x, collision.end.y) > hitRadius * hitRadius })
+    if (this.enemyBolts.length < before) this.burst(collision.end.x, collision.end.y, PAL.gold, 10)
     this.resolveDeaths()
   }
-  private firstEnemyOnBeam(end: { x: number; y: number }, width: number): Enemy | null {
-    const dx = end.x - HERO.x; const dy = end.y - HERO.y; const lengthSq = dx * dx + dy * dy || 1
-    let target: Enemy | null = null; let nearest = Number.POSITIVE_INFINITY
+  private firstLaserCollision(maxEnd: { x: number; y: number }, width: number): { target: Enemy | null; end: { x: number; y: number } } {
+    const dx = maxEnd.x - HERO.x; const dy = maxEnd.y - HERO.y
+    const length = Math.hypot(dx, dy) || 1; const unitX = dx / length; const unitY = dy / length
+    let target: Enemy | null = null; let nearest = length
     for (const enemy of this.enemies) {
       if (enemy.hp <= 0) continue
-      const progress = ((enemy.x - HERO.x) * dx + (enemy.y - HERO.y) * dy) / lengthSq
-      const hitRadius = enemy.r + width
-      if (progress < 0 || progress > 1 || progress >= nearest || this.distanceToSegmentSq(enemy.x, enemy.y, HERO.x, HERO.y, end.x, end.y) > hitRadius * hitRadius) continue
-      nearest = progress; target = enemy
+      const offsetX = enemy.x - HERO.x; const offsetY = enemy.y - HERO.y
+      const along = offsetX * unitX + offsetY * unitY
+      const hitRadius = enemy.r + width * .5
+      const perpendicularSq = Math.max(0, offsetX * offsetX + offsetY * offsetY - along * along)
+      if (along < 0 || along > length || perpendicularSq > hitRadius * hitRadius) continue
+      const entry = Math.max(0, along - Math.sqrt(Math.max(0, hitRadius * hitRadius - perpendicularSq)))
+      if (entry >= nearest) continue
+      nearest = entry; target = enemy
     }
-    return target
+    return { target, end: { x: HERO.x + unitX * nearest, y: HERO.y + unitY * nearest } }
   }
   private spawnBolt(angle: number, x: number, y: number, dmg: number, speed: number, r: number, pierce: number, chain: number, splash: number, knockback: number, kind: BoltKind, form = -1, phase = 0): void {
     const vx = Math.cos(angle) * speed; const vy = Math.sin(angle) * speed
@@ -1192,11 +1198,12 @@ export class WangRongGame {
   private drawContinuousLaser(): void {
     if (this.status !== 'playing' || !this.firing || this.stats.attackForm !== 8) return
     const angle = Math.atan2(this.aimY - HERO.y, this.aimX - HERO.x)
-    const endX = HERO.x + Math.cos(angle) * 1200; const endY = HERO.y + Math.sin(angle) * 1200
+    const maxEnd = { x: HERO.x + Math.cos(angle) * 1200, y: HERO.y + Math.sin(angle) * 1200 }
     const width = (6 + Math.min(4, this.stats.multishot)) * this.stats.projectileScale
+    const end = this.firstLaserCollision(maxEnd, width).end
     const pulse = .86 + Math.sin(this.tick * .42) * .08
     const c = this.ctx; c.save(); c.lineCap = 'round'
-    c.globalAlpha = .16; c.strokeStyle = this.attackColor(); c.lineWidth = width + 12; c.beginPath(); c.moveTo(HERO.x + Math.cos(angle) * 18, HERO.y + Math.sin(angle) * 18); c.lineTo(endX, endY); c.stroke()
+    c.globalAlpha = .16; c.strokeStyle = this.attackColor(); c.lineWidth = width + 12; c.beginPath(); c.moveTo(HERO.x + Math.cos(angle) * 18, HERO.y + Math.sin(angle) * 18); c.lineTo(end.x, end.y); c.stroke()
     c.globalAlpha = pulse; c.lineWidth = width; c.stroke()
     c.globalAlpha = .95; c.strokeStyle = PAL.paper; c.lineWidth = Math.max(1.8, width * .24); c.stroke()
     c.restore()

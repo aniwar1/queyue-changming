@@ -631,7 +631,7 @@ canvas:focus-visible {
 }
 
 .hero-select {
-  min-height: 610px;
+  min-height: 0;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   padding: clamp(24px, 4vw, 52px);
@@ -688,7 +688,7 @@ canvas:focus-visible {
 
 .hero-portrait {
   position: relative;
-  height: 280px;
+  height: clamp(170px, 26vh, 240px);
   overflow: hidden;
   background: oklch(0.14 0.02 var(--h));
 }
@@ -697,14 +697,14 @@ canvas:focus-visible {
   width: 100%;
   height: 100%;
   display: block;
-  object-fit: cover;
-  object-position: center 30%;
-  transform: scale(1.01);
+  object-fit: contain;
+  object-position: center;
+  transform: none;
   transition: transform 420ms var(--ease), filter 220ms var(--ease);
 }
 
 .hero-entry:hover .hero-art {
-  transform: scale(1.045);
+  transform: scale(1.018);
   filter: saturate(1.07) contrast(1.03);
 }
 
@@ -792,6 +792,76 @@ canvas:focus-visible {
 
 .hero-pick { width: 100%; }
 
+@media (min-width: 921px) {
+  .shell.screen-heroes {
+    min-height: 100dvh;
+    padding: clamp(12px, 2vh, 22px) clamp(18px, 2.4vw, 34px);
+  }
+
+  .screen-heroes::before {
+    margin-bottom: clamp(8px, 1.4vh, 14px);
+  }
+
+  .screen-heroes .masthead {
+    min-height: 50px;
+    margin-bottom: clamp(8px, 1.4vh, 14px);
+  }
+
+  .screen-heroes .hero-select {
+    padding: clamp(16px, 2.4vh, 24px) clamp(18px, 2.8vw, 36px);
+  }
+
+  .screen-heroes .hero-select-heading {
+    margin-bottom: clamp(12px, 1.8vh, 18px);
+  }
+
+  .screen-heroes .hero-select-heading h2 {
+    margin: 3px 0 6px;
+    font-size: clamp(28px, 4.6vh, 40px);
+  }
+
+  .screen-heroes .hero-select-heading > p:last-child {
+    font-size: 12px;
+  }
+
+  .screen-heroes .hero-copy {
+    padding: 12px 14px 14px;
+  }
+
+  .screen-heroes .hero-copy h3 {
+    margin: 1px 0 4px;
+    font-size: 24px;
+  }
+
+  .screen-heroes .hero-copy > strong {
+    font-size: 12px;
+  }
+
+  .screen-heroes .hero-copy > p {
+    min-height: 34px;
+    margin: 5px 0 9px;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .screen-heroes .hero-copy dl {
+    margin-bottom: 9px;
+  }
+
+  .screen-heroes .hero-copy dt {
+    font-size: 8px;
+  }
+
+  .screen-heroes .hero-copy dd {
+    font-size: 14px;
+  }
+
+  .screen-heroes .hero-pick {
+    min-height: 38px;
+    padding-block: 8px;
+  }
+}
+
 @media (max-width: 920px) {
   .tagline { display: none; }
   .hero-roster { grid-template-columns: minmax(0, 1fr); }
@@ -814,7 +884,10 @@ canvas:focus-visible {
   .back-action { margin-left: auto; }
   .hero-entry { display: block; }
   .hero-select { padding: 16px; }
-  .hero-portrait { height: 230px; }
+  .hero-portrait {
+    height: auto;
+    aspect-ratio: 4 / 3;
+  }
   .icon-action span { display: none; }
 
   .prologue-heading {
