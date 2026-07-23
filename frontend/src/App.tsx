@@ -4,10 +4,10 @@ import homeHeroesArt from './assets/home-heroes-3d-v1.webp'
 import heroPeiLingxiaoArt from './assets/hero-peilingxiao-3d-v2.webp'
 import heroShenYaoArt from './assets/hero-shenyao-3d-v2.webp'
 import heroWangRongrongArt from './assets/hero-wangrongrong-3d-v2.webp'
-import prologueHiddenKeyArt from './assets/prologue-queyue-01-hidden-key-v4.webp'
-import prologueDrainingSealArt from './assets/prologue-queyue-02-draining-seal-v4.webp'
-import prologueSevenBreathsArt from './assets/prologue-queyue-03-seven-breaths-v4.webp'
-import prologueGateClosedArt from './assets/prologue-queyue-04-gate-closed-v4.webp'
+import prologueDrainingMoatArt from './assets/prologue-queyue-01-draining-moat-v5.png'
+import prologueBrokenShaftArt from './assets/prologue-queyue-02-broken-shaft-v5.png'
+import prologuePosternRunArt from './assets/prologue-queyue-03-postern-run-v5.png'
+import prologueSluiceRestoredArt from './assets/prologue-queyue-04-sluice-restored-v5.png'
 import GameCanvas from './components/GameCanvasAdvanced'
 import { GameAudio } from './game/audio'
 import { fetchGameConfig, type GameConfig, type HeroDef } from './game/runtimeConfig'
@@ -17,35 +17,35 @@ type Screen = 'menu' | 'prologue' | 'heroes' | 'play'
 const PROLOGUE_PANELS = [
   {
     marker: '壹',
-    kicker: '第三更 · 归骑',
-    title: '敌人把钥匙，送进了城',
-    copy: '最后一名斥候倒在马背上。守门人读完血报，才看见他背后的黑钉。敌军没有追杀这匹马，而是故意放它穿过北门。血报只有一句：破月钉入城，月门自开。',
-    visualAlt: '雨夜北门前，斥候伏在战马上，背后钉着敌军故意送入城的破月钉',
-    image: prologueHiddenKeyArt,
+    kicker: '第三更 · 水退',
+    title: '北门未破，护城河先见了底',
+    copy: '城墙下传来一声闷雷，不是攻城槌，是引月渠塌了。河水贴着石壁往外退，鱼在泥里拍尾，埋在水下的鹿角一根根露出来。远处的妖火没有冲锋，它们在等一条干路。',
+    visualAlt: '雨夜北门仍然紧闭，三名守城人和老匠看着月牙形护城河迅速退水',
+    image: prologueDrainingMoatArt,
   },
   {
     marker: '贰',
-    kicker: '第三更一刻 · 识局',
-    title: '门上的月光，正在流向那枚钉',
-    copy: '黑钉一落地，月门便裂开第一道缝。守门人终于明白：破月钉不是攻城的兵器，而是藏在活人身上的钥匙。它若留在城内，封印将在一炷香内被抽空；要关住门，只能把它送回城外。',
-    visualAlt: '唯一一枚破月钉立在石台上，月门的封印沿着一道月光流入钉中',
-    image: prologueDrainingSealArt,
+    kicker: '第三更一刻 · 断轴',
+    title: '城里的闸轮，只剩一场空转',
+    copy: '守门人把警铃摇到第三遍，闸轮仍纹丝不动。传动木轴已经断进暗渠，城内再使多少力，也送不到水门。唯一能落闸的手绞盘，在北门外的却月台。再迟半刻，兽群就能踩着河床直抵城门。',
+    visualAlt: '北门水闸机轴断裂，老匠向三名守城人指着门外唯一能手动落闸的却月台',
+    image: prologueBrokenShaftArt,
   },
   {
     marker: '叁',
-    kicker: '第三更二刻 · 定计',
-    title: '三个人，把同一件事做完',
-    copy: '王荣荣裹起破月钉，负责把钥匙带走；沈曜把炮口压低，只轰开一人宽的门缝；裴凌霄守在绞索旁，等他们出城便断索落闸。没有争辩，也没有誓词。沈曜只问：开多久？裴凌霄答：七息。',
-    visualAlt: '王荣荣包起破月钉，沈曜调整炮口，裴凌霄握住落闸绞索',
-    image: prologueSevenBreathsArt,
+    kicker: '第三更二刻 · 开偏门',
+    title: '三个人出城，不是迎敌，是去把城守住',
+    copy: '王荣荣背缆绳，沈曜扛绞杆，裴凌霄抱着三枚楔木。三人不带军旗，只带修闸的家伙。偏门只开七息，老匠攥住落锁的铁链：“闸落，我就关门。”王荣荣没有停步：“先关门，城里的人比我们要紧。”',
+    visualAlt: '三名守城人带着缆绳绞杆和楔木穿过狭窄偏门，赶往门外却月台修闸',
+    image: prologuePosternRunArt,
   },
   {
     marker: '肆',
-    kicker: '第三更三刻 · 门外',
-    title: '第七息，北门在他们身后合拢',
-    copy: '门只开了七息。破月钉离城，月门的裂缝随即熄灭；绞索断下，千斤门闸贴着三人的背合拢。山下的妖火调转方向，全部朝他们压来。城里安全了，三个人还没有。',
-    visualAlt: '北门在三人身后合拢，破月钉把远处的妖潮全部引向他们',
-    image: prologueGateClosedArt,
+    kicker: '第三更三刻 · 闸落',
+    title: '水回来了，北门在她们身后紧闭',
+    copy: '绞盘咬住最后一齿，重闸轰然落下。黑水沿月牙形河道倒卷回来，刚露出的干路转眼没进急流。城头亮起一盏回应灯，敌阵的妖火却齐齐转向却月台。三人没有离开守城的位置，只是守城的位置，移到了门外。',
+    visualAlt: '三名守城人在门外却月台落下水闸，护城河重新涨起，紧闭城门亮灯回应',
+    image: prologueSluiceRestoredArt,
   },
 ] as const
 
@@ -58,15 +58,15 @@ const HERO_ART: Record<HeroDef['attackKind'], string> = {
 const HERO_NARRATIVE: Record<HeroDef['attackKind'], { title: string; description: string }> = {
   wave: {
     title: '却月执灯人',
-    description: '她守的不是城，是城中最后一盏未熄的灯。月刃横过，光潮会替她把千军分开。',
+    description: '她守着却月闸，也守着城中万家灯火。月刃横过，光潮会替她把逼近水门的妖群分开。',
   },
   laser: {
     title: '曜塔燃心者',
-    description: '他以曜光持续锁住阵线；攻击速度决定伤害频率，光束命中后可向附近敌人传导 1 次。',
+    description: '她以曜光锁住闸前水道；攻击速度决定伤害频率，光束命中后可向附近敌人传导 1 次。',
   },
   sword: {
     title: '凌云听雪客',
-    description: '他推出缓慢而宽阔的剑罡；初始穿透 3 次，穿透也可用于抵消敌方弹丸。',
+    description: '她守在水门最窄处，推出缓慢而宽阔的剑罡；初始穿透 3 次，也可抵消敌方弹丸。',
   },
 }
 
@@ -121,7 +121,7 @@ export default function App() {
             <h1 className="wordmark">王荣荣耀</h1>
           </div>
         </div>
-        <p className="tagline">北门未破，钥匙却已入城。</p>
+        <p className="tagline">城门未破，护城河却正在见底。</p>
         {screen !== 'menu' && (
           <div className="masthead-actions">
             {audioRef.current && (
@@ -165,7 +165,7 @@ function MissionBrief({ ready, error, onRetry, onPlay }: { ready: boolean; error
         <p className="mission-kicker">卷一 · 却月</p>
         <h2 id="mission-title">却月长明</h2>
         <p className="mission-lead">
-          敌军没有破门，却把开门的钥匙送进了北门。守城的人，只剩三个。
+          敌军凿断引月渠，城内机轴也塌了。要让北门继续关着，守城的人必须到门外把却月闸落下。
         </p>
         <div className="launch-row">
           {error ? (
@@ -196,7 +196,7 @@ function OpeningComic({ onComplete, onExit }: { onComplete: () => void; onExit: 
         <div>
           <p className="mission-kicker">序章 · 景曜三十一年</p>
           <h2 id="prologue-title">朔月围城</h2>
-          <p>最后一名斥候回来了。敌人想送进城的，却不是他。</p>
+          <p>北门仍关着，护城河却在一尺一尺退去。</p>
         </div>
         <div className="prologue-actions">
           <button type="button" className="prologue-skip" aria-label="封卷返回首页" onClick={onExit}>
@@ -271,7 +271,7 @@ function HeroSelect({ heroes, onSelect, onReplay }: { heroes: HeroDef[]; onSelec
           <button type="button" className="story-replay" onClick={onReplay}><BookOpen size={14} aria-hidden="true" />重读序章</button>
         </div>
         <h2 id="hero-select-title">选择初始人物</h2>
-        <p>北门已经合上，三人留在门外。选一个，迎战被破月钉引来的妖潮。入阵之后，兵刃仍会随战意蜕变。</p>
+        <p>北门已经紧闭，护城河也重新涨起。三人守在门外的却月闸上，妖潮正试图夺回水门。选一个，守到天明。</p>
       </header>
       <div className="hero-roster">
         {heroes.map((hero) => {
