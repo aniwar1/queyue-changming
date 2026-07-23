@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ELITE_AFFIX_POOL, isCreatureVisualForm, WangRongGame } from './engineRuntime'
+import { ELITE_AFFIX_POOL, isCreatureVisualForm, isDemonVisualForm, WangRongGame } from './engineRuntime'
 import { gameConfigFixture, heroFixture } from '../test/gameConfigFixture'
 import type { GameConfig, MonsterDef, SkillDef } from './runtimeConfig'
 
@@ -339,6 +339,44 @@ describe('data-driven attack forms', () => {
   it('renders the first-stage boss as a creature instead of a human warlord', () => {
     expect(isCreatureVisualForm('moon_beast')).toBe(true)
     expect(isCreatureVisualForm('crimson_warlord')).toBe(false)
+  })
+
+  it('recognizes every replacement for an ordinary human enemy as a demon form', () => {
+    expect([
+      'frost_demon_queen', 'venom_archdemon', 'iron_ogre', 'bone_lancer_demon', 'mirror_demon',
+      'moonshade_demon', 'scarlet_demon', 'sunfire_demon', 'war_drum_ogre',
+    ].every(isDemonVisualForm)).toBe(true)
+    expect(isDemonVisualForm('armored_guard')).toBe(false)
+  })
+
+  it('turns the stationary fourth boss into a dense fan and periodic radial barrage', () => {
+    const game = createGame() as any
+    const boss = game.makeEnemy(monster({
+      id: 'venom_oracle', name: '百目毒魔', kind: 'boss', visualForm: 'venom_archdemon',
+      hp: 900, r: 42, projectileCount: 3, stationaryProjectileCount: 9, rageProjectileCount: 13,
+      rangedAnchorX: 640, shootCadence: 36, rageShootCadence: 24, radialBurstEvery: 3,
+    }), 360, [])
+    boss.x = 640
+    boss.shootCd = 1
+
+    game.updateEnemy(boss)
+    expect(boss.x).toBe(640)
+    expect(boss.shootCd).toBe(36)
+    expect(game.enemyBolts).toHaveLength(9)
+
+    game.enemyBolts = []
+    boss.raging = true
+    boss.shootCd = 1
+    game.updateEnemy(boss)
+    expect(boss.shootCd).toBe(24)
+    expect(game.enemyBolts).toHaveLength(13)
+
+    game.enemyBolts = []
+    boss.raging = false
+    boss.volleyIndex = 2
+    boss.shootCd = 1
+    game.updateEnemy(boss)
+    expect(game.enemyBolts.length).toBeGreaterThan(20)
   })
 
   it('assigns teleporting, irregular and ranged movement to different monster families', () => {

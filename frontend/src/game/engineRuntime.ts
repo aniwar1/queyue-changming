@@ -83,6 +83,8 @@ interface Enemy extends MonsterDef {
   uid: number; x: number; y: number; maxHp: number; hitFlash: number; slow: number; stun: number; burn: number
   behavior: EnemyBehavior; elite: boolean; affixes: EliteAffixId[]; scaleMul: number; resilience: number; damageTakenMul: number
   shootCd: number; teleportCd: number; dashCd: number; motionPhase: number; projectileCount: number; projectileSpeed: number; projectileRadius: number
+  stationaryProjectileCount: number; rageProjectileCount: number; rangedAnchorX: number; shootCadence: number; rageShootCadence: number
+  radialBurstEvery: number; volleyIndex: number
   regen: number; revives: number; splits: number; cloneCd: number; phaseCycle: boolean; deflectChance: number; siegeMul: number
   healAura: number; guardAura: number; deathBurst: number; thornDamage: number; slowAura: number; rageThreshold: number
   rageSpeedMul: number; rageDamageMul: number; raging: boolean; clone: boolean; queryStamp: number
@@ -121,10 +123,15 @@ const MYSTIC = new Set(['venom_crawler', 'frostling', 'scarlet_mage'])
 const TELEPORTERS = new Set(['shadow_runner', 'blade_wisp', 'void_tick', 'moon_assassin', 'crystal_spider'])
 const ERRATIC = new Set(['venom_crawler', 'frostling', 'plague_rat', 'thunder_bird', 'astral_dragon'])
 const CREATURE_FORMS = new Set(['ember_sprite', 'shadow_rider', 'venom_scorpion', 'frost_spirit', 'stone_golem', 'blade_wraith', 'thunder_bird', 'void_beetle', 'plague_rat', 'lava_hound', 'crystal_spider', 'abyss_golem', 'storm_titan', 'astral_dragon', 'moon_beast'])
+const DEMON_FORMS = new Set(['frost_demon_queen', 'venom_archdemon', 'iron_ogre', 'bone_lancer_demon', 'mirror_demon', 'moonshade_demon', 'scarlet_demon', 'sunfire_demon', 'war_drum_ogre'])
 const ELITE_AFFIX_LABELS = new Map(ELITE_AFFIX_POOL.map((affix) => [affix.id, affix.label]))
 
 export function isCreatureVisualForm(visualForm: string): boolean {
   return CREATURE_FORMS.has(visualForm)
+}
+
+export function isDemonVisualForm(visualForm: string): boolean {
+  return DEMON_FORMS.has(visualForm)
 }
 
 export function getEnemyFigureRole(id: string, kind: EnemyKind): EnemyFigureRole {
@@ -340,7 +347,7 @@ export class WangRongGame {
     this.stageIndex = index; this.stage = this.config.stages[index]; this.stagePhase = this.stage.final ? 'final' : 'minions'
     this.minionsLeft = this.stage.minionCount; this.spawnTimer = 20; this.bossSpawned = false
     if (this.stage.final) this.spawnBosses()
-    this.pushCallout(this.stage.final ? '五首领齐至' : `第 ${this.stage.id} 关`, this.stage.final ? PAL.gold : PAL.danger)
+    this.pushCallout(this.stage.final ? '五魔临城' : `第 ${this.stage.id} 关`, this.stage.final ? PAL.gold : PAL.danger)
     this.emit()
   }
   private updateStage(): void {
@@ -405,7 +412,13 @@ export class WangRongGame {
       hp, maxHp: hp, speed: template.speed * this.stage.speedScale, hitFlash: 0, slow: 0, stun: 0, burn: 0,
       behavior: this.baseBehavior(template), elite: affixes.length > 0, affixes, scaleMul: 1, resilience: template.kind === 'boss' ? .9 : 0,
       damageTakenMul: 1, shootCd: 42 + this.enemyUid % 38, teleportCd: 110 + this.enemyUid % 90, dashCd: 0,
-      motionPhase: (this.enemyUid * 1.618) % (Math.PI * 2), projectileCount: 1, projectileSpeed: 5.4, projectileRadius: 5,
+      motionPhase: (this.enemyUid * 1.618) % (Math.PI * 2), projectileCount: Math.max(1, template.projectileCount ?? 1),
+      stationaryProjectileCount: Math.max(1, template.stationaryProjectileCount ?? template.projectileCount ?? 1),
+      rageProjectileCount: Math.max(1, template.rageProjectileCount ?? template.stationaryProjectileCount ?? template.projectileCount ?? 1),
+      projectileSpeed: Math.max(1, template.projectileSpeed ?? 5.4), projectileRadius: Math.max(2, template.projectileRadius ?? 5),
+      rangedAnchorX: Math.max(300, Math.min(1000, template.rangedAnchorX ?? 760)),
+      shootCadence: Math.max(0, template.shootCadence ?? 0), rageShootCadence: Math.max(0, template.rageShootCadence ?? 0),
+      radialBurstEvery: Math.max(0, Math.floor(template.radialBurstEvery ?? 0)), volleyIndex: 0,
       regen: 0, revives: 0, splits: 0, cloneCd: 0, phaseCycle: false, deflectChance: 0, siegeMul: 1,
       healAura: 0, guardAura: 0, deathBurst: 0, thornDamage: 0, slowAura: 0, rageThreshold: template.kind === 'boss' ? .3 : 0,
       rageSpeedMul: template.kind === 'boss' ? 1.62 : 1.45, rageDamageMul: template.kind === 'boss' ? 1.45 : 1.25, raging: false, clone: false, queryStamp: 0 }
@@ -906,9 +919,17 @@ export class WangRongGame {
     if (enemy.dashCd > 0 && --enemy.dashCd <= 0) { enemy.x -= 54 + enemy.speed * 8; enemy.dashCd = 48 }
     const rageSpeed = enemy.raging ? enemy.rageSpeedMul : 1
     if (enemy.behavior === 'ranged') {
-      if (enemy.x > 760) enemy.x -= enemy.speed * rageSpeed
+      const anchored = enemy.x <= enemy.rangedAnchorX
+      if (!anchored) enemy.x = Math.max(enemy.rangedAnchorX, enemy.x - enemy.speed * rageSpeed)
       else enemy.y = Math.max(30, Math.min(HEIGHT - 30, enemy.y + Math.sin(this.tick * .045 + enemy.motionPhase) * 1.7))
-      if (--enemy.shootCd <= 0) { this.fireEnemyVolley(enemy); enemy.shootCd = Math.max(34, (enemy.raging ? 58 : 86) - enemy.projectileCount * 5 + enemy.uid % 24) }
+      if (--enemy.shootCd <= 0) {
+        enemy.volleyIndex++
+        this.fireEnemyVolley(enemy, anchored)
+        const configuredCadence = enemy.raging ? enemy.rageShootCadence : enemy.shootCadence
+        enemy.shootCd = anchored && configuredCadence > 0
+          ? configuredCadence
+          : Math.max(34, (enemy.raging ? 58 : 86) - enemy.projectileCount * 5 + enemy.uid % 24)
+      }
       return
     }
     const dx = BASE.x - enemy.x; const dy = BASE.y - enemy.y; const distance = Math.hypot(dx, dy) || 1
@@ -923,14 +944,27 @@ export class WangRongGame {
     const erratic = enemy.behavior === 'erratic' ? Math.sin(this.tick * .08 + enemy.motionPhase) * (enemy.raging ? 3.8 : 2.4) : 0
     enemy.y = Math.max(24, Math.min(HEIGHT - 24, enemy.y + (dy / distance) * enemy.speed * rageSpeed * controlSlow + erratic))
   }
-  private fireEnemyVolley(enemy: Enemy): void {
-    const baseAngle = Math.atan2(BASE.y - enemy.y, BASE.x - enemy.x); const count = Math.max(1, enemy.projectileCount)
+  private fireEnemyVolley(enemy: Enemy, anchored = false): void {
+    const baseAngle = Math.atan2(BASE.y - enemy.y, BASE.x - enemy.x)
+    const count = Math.max(1, anchored ? (enemy.raging ? enemy.rageProjectileCount : enemy.stationaryProjectileCount) : enemy.projectileCount)
+    const halfSpread = count >= 8 ? .72 : count >= 4 ? .42 : .22
+    const damageScale = count >= 8 ? .24 : count >= 4 ? .34 : .48
     for (let index = 0; index < count; index++) {
-      const spread = count === 1 ? 0 : -.22 + .44 * index / (count - 1); const angle = baseAngle + spread
-      const speed = enemy.projectileSpeed * (enemy.raging ? 1.32 : 1); const damage = Math.max(2, enemy.dmg * .48 * enemy.siegeMul * (enemy.raging ? enemy.rageDamageMul : 1))
+      const spread = count === 1 ? 0 : -halfSpread + halfSpread * 2 * index / (count - 1); const angle = baseAngle + spread
+      const speed = enemy.projectileSpeed * (enemy.raging ? 1.32 : 1); const damage = Math.max(2, enemy.dmg * damageScale * enemy.siegeMul * (enemy.raging ? enemy.rageDamageMul : 1))
       this.enemyBolts.push({ x: enemy.x - enemy.r, y: enemy.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
         r: enemy.projectileRadius, dmg: damage, age: 0, color: enemy.raging ? PAL.rage : enemy.affixes.includes('scorching') ? PAL.rageCore : PAL.hostileBolt, ownerUid: enemy.uid })
     }
+    if (!anchored || enemy.radialBurstEvery <= 0 || enemy.volleyIndex % enemy.radialBurstEvery !== 0) return
+    const ringCount = Math.max(12, Math.min(20, count + 5))
+    for (let index = 0; index < ringCount; index++) {
+      const angle = Math.PI * 2 * index / ringCount + enemy.motionPhase
+      const speed = enemy.projectileSpeed * (enemy.raging ? 1.18 : .94)
+      const damage = Math.max(2, enemy.dmg * .18 * enemy.siegeMul * (enemy.raging ? enemy.rageDamageMul : 1))
+      this.enemyBolts.push({ x: enemy.x, y: enemy.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        r: Math.max(3, enemy.projectileRadius - 1), dmg: damage, age: 0, color: enemy.raging ? PAL.rageCore : enemy.accent, ownerUid: enemy.uid })
+    }
+    this.pushRing({ x: enemy.x, y: enemy.y, r: 0, max: 76, life: 0, color: enemy.raging ? PAL.rage : enemy.accent })
   }
   private updateEnemyBolts(): void {
     const live: EnemyBolt[] = []; const cancelledHero = new Set<Bolt>()
@@ -1233,6 +1267,12 @@ export class WangRongGame {
       this.drawEnemyBadges(enemy)
       return
     }
+    if (isDemonVisualForm(enemy.visualForm)) {
+      this.drawDemonEnemy(enemy)
+      this.drawEnemyHp(enemy)
+      this.drawEnemyBadges(enemy)
+      return
+    }
     const c = this.ctx; const role = getEnemyFigureRole(enemy.id, enemy.kind); const scale = (enemy.kind === 'boss' ? Math.max(1.45, enemy.r / 30) : Math.max(0.76, enemy.r / 21)) * enemy.scaleMul; c.save(); c.translate(enemy.x, enemy.y); c.scale(-scale, scale)
     if (enemy.raging) { c.fillStyle = 'rgba(245,45,48,.24)'; c.beginPath(); c.arc(0, -2, 25 + Math.sin(this.tick * .16) * 3, 0, Math.PI * 2); c.fill() }
     c.fillStyle = 'rgba(0,0,0,0.4)'; c.beginPath(); c.ellipse(0, 15, 12, 4, 0, 0, Math.PI * 2); c.fill(); c.strokeStyle = PAL.ink; c.lineWidth = 6; c.beginPath(); c.moveTo(-4, 6); c.lineTo(-5, 15); c.moveTo(4, 6); c.lineTo(5, 15); c.stroke(); c.fillStyle = enemy.hitFlash ? PAL.white : enemy.raging ? PAL.rage : enemy.color; this.roundRect(-9, -7, 18, 17, 4); c.fill()
@@ -1243,6 +1283,41 @@ export class WangRongGame {
     else { c.lineWidth = 4; c.beginPath(); c.moveTo(-27, -2); c.lineTo(17, 5); c.stroke() }
     if (role === 'warlord') { c.fillStyle = enemy.accent; c.beginPath(); c.moveTo(-8, -16); c.lineTo(0, -24); c.lineTo(8, -16); c.fill(); c.fillStyle = enemy.color; c.fillRect(10, -17, 19, 14) }
     c.restore(); this.drawEnemyHp(enemy); this.drawEnemyBadges(enemy)
+  }
+  private drawDemonEnemy(enemy: Enemy): void {
+    const c = this.ctx
+    const scale = (enemy.kind === 'boss' ? Math.max(1.48, enemy.r / 30) : Math.max(.78, enemy.r / 21)) * enemy.scaleMul
+    const color = enemy.hitFlash ? PAL.white : enemy.raging ? PAL.rage : enemy.color
+    const accent = enemy.hitFlash ? PAL.white : enemy.raging ? PAL.rageCore : enemy.accent
+    const bulky = enemy.visualForm.includes('ogre')
+    const crowned = enemy.visualForm.includes('queen')
+    const oracle = enemy.visualForm.includes('archdemon')
+    c.save(); c.translate(enemy.x, enemy.y); c.scale(-scale, scale); c.lineCap = 'round'; c.lineJoin = 'round'
+    if (enemy.raging) { c.globalAlpha = .24; c.fillStyle = PAL.rage; c.beginPath(); c.arc(0, -2, 31 + Math.sin(this.tick * .16) * 4, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1 }
+    c.fillStyle = 'rgba(0,0,0,.44)'; c.beginPath(); c.ellipse(0, 17, bulky ? 20 : 15, 5, 0, 0, Math.PI * 2); c.fill()
+    c.strokeStyle = PAL.ink; c.lineWidth = bulky ? 9 : 7; c.beginPath(); c.moveTo(-7, 7); c.lineTo(-11, 19); c.moveTo(7, 7); c.lineTo(12, 19); c.stroke()
+    c.fillStyle = color; c.beginPath(); c.moveTo(-15, 10); c.quadraticCurveTo(-18, -10, -9, -18); c.lineTo(9, -18); c.quadraticCurveTo(19, -8, 15, 11); c.closePath(); c.fill()
+    c.fillStyle = accent; c.beginPath(); c.ellipse(0, -20, bulky ? 12 : 9, bulky ? 10 : 9, 0, 0, Math.PI * 2); c.fill()
+    c.strokeStyle = accent; c.lineWidth = bulky ? 5 : 4
+    c.beginPath(); c.moveTo(-6, -27); c.quadraticCurveTo(-18, -37, -23, -24); c.moveTo(6, -27); c.quadraticCurveTo(18, -37, 23, -24); c.stroke()
+    c.fillStyle = PAL.ink; c.beginPath(); c.moveTo(-7, -21); c.lineTo(-2, -23); c.lineTo(-3, -19); c.closePath(); c.fill(); c.beginPath(); c.moveTo(7, -21); c.lineTo(2, -23); c.lineTo(3, -19); c.closePath(); c.fill()
+    c.fillStyle = PAL.paper; c.beginPath(); c.arc(-4, -21, 1.4, 0, Math.PI * 2); c.arc(4, -21, 1.4, 0, Math.PI * 2); c.fill()
+    c.strokeStyle = color; c.lineWidth = bulky ? 7 : 5; c.beginPath(); c.moveTo(13, 2); c.quadraticCurveTo(29, -2, 31, 14); c.quadraticCurveTo(35, 7, 41, 8); c.stroke()
+    c.strokeStyle = accent; c.lineWidth = 4
+    if (enemy.visualForm.includes('lancer')) { c.beginPath(); c.moveTo(-28, -8); c.lineTo(26, 8); c.stroke(); c.fillStyle = accent; c.beginPath(); c.moveTo(-31, -9); c.lineTo(-21, -15); c.lineTo(-23, -5); c.closePath(); c.fill() }
+    else if (enemy.visualForm.includes('mirror')) { c.fillStyle = accent; c.beginPath(); c.moveTo(-29, -10); c.lineTo(-15, -15); c.lineTo(-12, 9); c.lineTo(-24, 16); c.lineTo(-33, 5); c.closePath(); c.fill(); c.strokeStyle = PAL.paper; c.lineWidth = 2; c.stroke() }
+    else if (enemy.visualForm.includes('sunfire')) { c.beginPath(); c.arc(-20, 0, 12, Math.PI * .55, Math.PI * 1.45); c.stroke(); c.beginPath(); c.moveTo(-20, -11); c.lineTo(-20, 12); c.stroke() }
+    else if (enemy.visualForm.includes('drum')) { c.fillStyle = accent; c.beginPath(); c.arc(-22, 0, 12, 0, Math.PI * 2); c.fill(); c.strokeStyle = PAL.ink; c.lineWidth = 3; c.stroke(); c.beginPath(); c.moveTo(-8, -5); c.lineTo(-29, -15); c.stroke() }
+    else { c.beginPath(); c.moveTo(-20, -13); c.lineTo(-20, 14); c.stroke(); c.beginPath(); c.arc(-20, -15, 5, 0, Math.PI * 2); c.stroke() }
+    if (crowned) { c.fillStyle = accent; c.beginPath(); c.moveTo(-11, -29); c.lineTo(-6, -42); c.lineTo(0, -33); c.lineTo(7, -43); c.lineTo(12, -28); c.closePath(); c.fill() }
+    if (oracle) {
+      c.strokeStyle = accent; c.lineWidth = 2.5
+      for (let index = 0; index < 5; index++) {
+        const angle = -Math.PI * .75 + index * Math.PI * .375
+        c.beginPath(); c.arc(Math.cos(angle) * 24, -13 + Math.sin(angle) * 19, 3, 0, Math.PI * 2); c.stroke()
+      }
+    }
+    c.restore()
   }
   private drawCreatureEnemy(enemy: Enemy): void {
     const c = this.ctx; const scale = (enemy.kind === 'boss' ? Math.max(1.42, enemy.r / 30) : Math.max(.74, enemy.r / 21)) * enemy.scaleMul; const color = enemy.hitFlash ? PAL.white : enemy.raging ? PAL.rage : enemy.color; const accent = enemy.hitFlash ? PAL.white : enemy.raging ? PAL.rageCore : enemy.accent

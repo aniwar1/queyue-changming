@@ -43,7 +43,6 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
   const nextXp = snap?.nextXp ?? 1
   const xpFrac = Math.max(0, Math.min(1, xp / nextXp))
   const ultReady = (snap?.ultFrac ?? 0) >= 1 && snap?.status === 'playing'
-  const endState = snap?.status === 'gameover' || snap?.status === 'victory'
   const spiritNames = snap?.partnerNames ?? []
   const bossPresent = (snap?.bossAlive ?? 0) > 0
 
@@ -108,12 +107,13 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
             </div>
           </div>
         )}
-        {endState && snap && (
+        {snap?.status === 'victory' && <VictoryCinematic snap={snap} onRestart={() => gameRef.current?.restart()} />}
+        {snap?.status === 'gameover' && (
           <div className="veil">
             <div className="panel">
-              <p className="panel-kicker">{snap.status === 'victory' ? '六关通过' : '本局结束'}</p>
-              <h2>{snap.status === 'victory' ? '却月长明' : '据点失守'}</h2>
-              <p className="sub">{snap.status === 'victory' ? '五名首领全部击退。' : `你坚持到第 ${snap.stage} 关，调整构筑后再试一次。`}</p>
+              <p className="panel-kicker">本局结束</p>
+              <h2>据点失守</h2>
+              <p className="sub">你坚持到第 {snap.stage} 关，调整构筑后再试一次。</p>
               <div className="big-score">{snap.score.toLocaleString()}<span className="unit">得分</span></div>
               <p className="stat-line">击杀 <b>{snap.kills}</b> · 时长 <b>{snap.seconds}</b> 秒 · 等级 <b>{snap.level}</b></p>
               <div className="panel-actions"><button className="btn" onClick={() => gameRef.current?.restart()}>再玩一局</button></div>
@@ -125,6 +125,47 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
         <span><kbd>按住</kbd> 连续攻击</span><span><kbd>R / 空格</kbd> 释放大招</span><span><kbd>每 3 级</kbd> 三轨专精</span>
       </footer>
     </section>
+  )
+}
+
+function VictoryCinematic({ snap, onRestart }: { snap: GameSnapshot; onRestart: () => void }) {
+  const [complete, setComplete] = useState(false)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setComplete(true), 6200)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  return (
+    <div className={`veil victory-veil ${complete ? 'is-complete' : ''}`} aria-label="十关通关动画">
+      <button type="button" className="victory-skip" onClick={() => setComplete(true)}>{complete ? '演出结束' : '跳过演出'}</button>
+      <div className="victory-cinematic" aria-live="polite">
+        <div className="victory-sky" aria-hidden="true">
+          <i className="victory-moon" />
+          <i className="victory-gate gate-left" />
+          <i className="victory-gate gate-right" />
+          <i className="demon-shadow demon-one" />
+          <i className="demon-shadow demon-two" />
+          <i className="demon-shadow demon-three" />
+          <span className="victory-sword sword-one" />
+          <span className="victory-sword sword-two" />
+          <span className="victory-sword sword-three" />
+          <span className="victory-sword sword-four" />
+          <span className="victory-hero hero-center" />
+          <span className="victory-hero hero-left" />
+          <span className="victory-hero hero-right" />
+          <b className="victory-seal">却月</b>
+        </div>
+        <div className="victory-summary">
+          <p className="panel-kicker">十关尽破 · 群魔退潮</p>
+          <h2>却月长明</h2>
+          <p className="victory-verse">月门重合，万剑归鞘。城头第一盏灯穿过长夜，照见三道未肯后退的身影。</p>
+          <div className="victory-score">{snap.score.toLocaleString()}<span>得分</span></div>
+          <p className="stat-line">击杀 <b>{snap.kills}</b> · 时长 <b>{snap.seconds}</b> 秒 · 等级 <b>{snap.level}</b></p>
+          <div className="panel-actions"><button className="btn" onClick={onRestart}>再战十关</button></div>
+        </div>
+      </div>
+    </div>
   )
 }
 

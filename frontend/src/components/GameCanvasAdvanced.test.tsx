@@ -128,7 +128,10 @@ describe('GameCanvasAdvanced boot flow', () => {
     render(<GameCanvasAdvanced {...props} />)
 
     expect(await screen.findByText('却月长明')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '再玩一局' })).toBeInTheDocument()
+    expect(screen.getByLabelText('十关通关动画')).toBeInTheDocument()
+    expect(screen.getByText('十关尽破 · 群魔退潮')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '跳过演出' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '再战十关' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(screen.queryByText(/折桂|榜|入册|留名/)).not.toBeInTheDocument()
   })

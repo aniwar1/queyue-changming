@@ -12,7 +12,13 @@ export type SkillEffectKey =
   | 'xpGain' | 'scoreGain' | 'choiceLuck' | 'levelPace' | 'bossDamage' | 'bossArmorBreak' | 'execute'
 
 export interface SkillDef { id: string; track: SkillTrack; name: string; desc: string; effects: Array<{ key: SkillEffectKey; value: number }> }
-export interface MonsterDef { id: string; name: string; glyph: string; kind: 'minion' | 'boss'; hp: number; r: number; speed: number; dmg: number; score: number; armor: number; color: string; accent: string; visualForm: string }
+export interface MonsterDef {
+  id: string; name: string; glyph: string; kind: 'minion' | 'boss'; hp: number; r: number; speed: number
+  dmg: number; score: number; armor: number; color: string; accent: string; visualForm: string
+  projectileCount?: number; stationaryProjectileCount?: number; rageProjectileCount?: number
+  projectileSpeed?: number; projectileRadius?: number; rangedAnchorX?: number
+  shootCadence?: number; rageShootCadence?: number; radialBurstEvery?: number
+}
 export interface StageDef { id: number; name: string; minionIds: string[]; bossIds: string[]; minionCount: number; spawnEvery: number; hpScale: number; speedScale: number; final: boolean }
 export interface AttackMode { id: number; name: string; description: string; mechanic: string; color: string; accent: string; soundCue: string; visualProfile: Record<string, unknown> }
 export interface UltimateForm { id: number; name: string; shortName: string; description: string; color: string; accent: string }

@@ -42,6 +42,35 @@ function effectsOf(metaValue: unknown): RuntimeSkill['effects'] {
     .filter((effect) => effect.key && Number.isFinite(effect.value))
 }
 
+export function runtimeMonsterFromRow(row: Record<string, any>): RuntimeMonster {
+  const meta = jsonObject(row.meta)
+  const projectileCount = Math.max(1, Number(meta.projectile_count ?? 1))
+  return {
+    id: row.monster_code,
+    name: row.monster_name,
+    glyph: String(meta.glyph ?? row.monster_name.slice(0, 1)),
+    kind: row.monster_type === 'boss' || meta.is_boss === true ? 'boss' : 'minion',
+    hp: Number(row.base_hp),
+    r: Number(row.size),
+    speed: Number(row.speed),
+    dmg: Number(row.base_damage),
+    score: Number(row.reward_score),
+    armor: Number(meta.armor ?? 0),
+    color: String(meta.color ?? 'rgb(180, 72, 62)'),
+    accent: String(meta.accent ?? 'rgb(244, 188, 134)'),
+    visualForm: String(meta.visual_form ?? 'armored_guard'),
+    projectileCount,
+    stationaryProjectileCount: Math.max(projectileCount, Number(meta.stationary_projectile_count ?? projectileCount)),
+    rageProjectileCount: Math.max(projectileCount, Number(meta.rage_projectile_count ?? meta.stationary_projectile_count ?? projectileCount)),
+    projectileSpeed: Math.max(1, Number(meta.projectile_speed ?? 5.4)),
+    projectileRadius: Math.max(2, Number(meta.projectile_radius ?? 5)),
+    rangedAnchorX: Math.max(300, Math.min(1000, Number(meta.ranged_anchor_x ?? 760))),
+    shootCadence: Math.max(0, Number(meta.shoot_cadence ?? 0)),
+    rageShootCadence: Math.max(0, Number(meta.rage_shoot_cadence ?? 0)),
+    radialBurstEvery: Math.max(0, Math.floor(Number(meta.radial_burst_every ?? 0))),
+  }
+}
+
 export async function loadGameConfig(): Promise<GameConfig> {
   const database = requireDb()
   const [skillRows, monsterRows, stageRows, attackRows, ultimateRows, heroRows, partnerRows, audioRows] = await Promise.all([
@@ -62,24 +91,7 @@ export async function loadGameConfig(): Promise<GameConfig> {
     desc: row.description,
     effects: effectsOf(row.meta),
   }))
-  const monsters: RuntimeMonster[] = monsterRows.map((row) => {
-    const meta = jsonObject(row.meta)
-    return {
-      id: row.monster_code,
-      name: row.monster_name,
-      glyph: String(meta.glyph ?? row.monster_name.slice(0, 1)),
-      kind: row.monster_type === 'boss' || meta.is_boss === true ? 'boss' : 'minion',
-      hp: Number(row.base_hp),
-      r: Number(row.size),
-      speed: Number(row.speed),
-      dmg: Number(row.base_damage),
-      score: Number(row.reward_score),
-      armor: Number(meta.armor ?? 0),
-      color: String(meta.color ?? 'rgb(180, 72, 62)'),
-      accent: String(meta.accent ?? 'rgb(244, 188, 134)'),
-      visualForm: String(meta.visual_form ?? 'armored_guard'),
-    }
-  })
+  const monsters: RuntimeMonster[] = monsterRows.map(runtimeMonsterFromRow)
   const stages: RuntimeStage[] = stageRows.map((row) => {
     const meta = jsonObject(row.meta)
     return {
@@ -151,11 +163,11 @@ export async function loadGameConfig(): Promise<GameConfig> {
   const counts = { skills: skills.length, stages: stages.length, minions: monsters.filter((m) => m.kind === 'minion').length, bosses: monsters.filter((m) => m.kind === 'boss').length, attackModes: attackModes.length, ultimateForms: ultimateForms.length, heroes: heroes.length, partners: partners.length, audioCues: audioCues.length }
   assertCompleteGameConfig(counts)
 
-  return { version: 'combat-rework-20260722', skills, monsters, stages, attackModes, ultimateForms, heroes, partners, audioCues }
+  return { version: 'monster-barrage-10-stage-20260723', skills, monsters, stages, attackModes, ultimateForms, heroes, partners, audioCues }
 }
 
 export function assertCompleteGameConfig(counts: { skills: number; stages: number; minions: number; bosses: number; attackModes: number; ultimateForms: number; heroes: number; partners: number; audioCues: number }): void {
-  const expected = { skills: 100, stages: 6, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 8, heroes: 3, partners: 120, audioCues: 13 }
+  const expected = { skills: 100, stages: 10, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 8, heroes: 3, partners: 120, audioCues: 13 }
   const invalid = Object.entries(expected).filter(([key, count]) => counts[key as keyof typeof counts] !== count)
   if (invalid.length) throw new Error(`游戏配置不完整：${invalid.map(([key, count]) => `${key} 应为 ${count}`).join('，')}`)
 }

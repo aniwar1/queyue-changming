@@ -25,6 +25,15 @@ export interface RuntimeMonster {
   color: string
   accent: string
   visualForm: string
+  projectileCount: number
+  stationaryProjectileCount: number
+  rageProjectileCount: number
+  projectileSpeed: number
+  projectileRadius: number
+  rangedAnchorX: number
+  shootCadence: number
+  rageShootCadence: number
+  radialBurstEvery: number
 }
 
 export interface RuntimeStage {
