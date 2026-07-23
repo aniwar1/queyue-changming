@@ -92,6 +92,19 @@ describe('GameCanvasAdvanced boot flow', () => {
     expect((await screen.findAllByText('灵宠')).length).toBeGreaterThanOrEqual(2)
   })
 
+  it('explains that milestone choices can strengthen the equipped forms', async () => {
+    Object.assign(snapshot, {
+      level: 3,
+      status: 'choosing',
+      choices: [{ id: 'projectile-one', name: '破晓贯星', desc: '强化当前形态；弹体增粗（Lv.2）', track: 'projectile' }],
+    })
+
+    render(<GameCanvasAdvanced {...props} />)
+    expect(await screen.findByText('三轨进阶')).toBeInTheDocument()
+    expect(screen.getByText(/可以强化当前形态/)).toBeInTheDocument()
+    expect(screen.getByText(/Lv\.2/)).toBeInTheDocument()
+  })
+
   it('changes the boss indicator when health crosses into red rage', async () => {
     Object.assign(snapshot, { bossAlive: 1, bossRaging: true, bossName: '赤甲王', bossHpFrac: .29 })
     render(<GameCanvasAdvanced {...props} />)

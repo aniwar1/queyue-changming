@@ -13,6 +13,8 @@ const config: GameConfig = {
     { id: 'ult-frost', track: 'ultimate', name: '寒狱剑阵', desc: '', effects: [{ key: 'ultForm', value: 4 }] },
     { id: 'ult-burst', track: 'ultimate', name: '爆星剑阵', desc: '', effects: [{ key: 'ultForm', value: 6 }] },
     { id: 'wing-recruit', track: 'wingman', name: '并肩', desc: '', effects: [{ key: 'addWingman', value: 1 }] },
+    { id: 'wing-damage', track: 'wingman', name: '砺锋', desc: '', effects: [{ key: 'wingmanDamage', value: 1 }] },
+    { id: 'wing-rate', track: 'wingman', name: '灵犀', desc: '', effects: [{ key: 'wingmanRate', value: .12 }] },
     { id: 'tempo', track: 'tempo', name: '疾射', desc: '', effects: [{ key: 'fireRate', value: .08 }] },
   ],
   stages: [{ id: 1, name: '测试关', minionIds: [], bossIds: [], minionCount: 0, spawnEvery: 30, hpScale: 1, speedScale: 1, final: true }],
@@ -24,10 +26,10 @@ const config: GameConfig = {
   ],
 }
 
-function createGame(): WangRongGame {
+function createGame(gameConfig: GameConfig = config): WangRongGame {
   const canvas = document.createElement('canvas')
   vi.spyOn(canvas, 'getContext').mockReturnValue({} as CanvasRenderingContext2D)
-  return new WangRongGame(canvas, { onState: vi.fn() }, { config, hero: heroFixture, audio: null })
+  return new WangRongGame(canvas, { onState: vi.fn() }, { config: gameConfig, hero: heroFixture, audio: null })
 }
 
 function monster(overrides: Partial<MonsterDef> = {}): MonsterDef {
@@ -51,7 +53,49 @@ describe('data-driven attack forms', () => {
     game.levelUp()
     expect(game.snapshot().nextXp).toBeGreaterThan(firstRequirement)
     expect(game.snapshot().choices.map((choice: { track: string }) => choice.track)).toEqual(['projectile', 'ultimate', 'wingman'])
-    expect(game.snapshot().choices[0].desc).toContain('永久保留传承加成')
+    expect(game.snapshot().choices[0].desc).toContain('强化当前形态')
+    expect(game.snapshot().choices[0].desc).toContain('Lv.2')
+    expect(game.snapshot().choices[1].desc).toContain('强化当前大招')
+  })
+
+  it('hides spirit-pet stat upgrades until the first pet has been recruited', () => {
+    const wingSkills = config.skills.filter((skill) => skill.track === 'wingman')
+    const game = createGame({ ...config, skills: wingSkills }) as any
+    game.level = 2
+    expect(game.rollChoices().map((skill: { id: string }) => skill.id)).toEqual(['wing-recruit'])
+
+    game.addWingmen(1)
+    expect(game.rollChoices().map((skill: { id: string }) => skill.id).sort()).toEqual(['wing-damage', 'wing-rate', 'wing-recruit'])
+  })
+
+  it('upgrades equipped projectile and ultimate forms before offering a switch', () => {
+    const projectileGame = createGame() as any
+    projectileGame.level = 2
+    projectileGame.levelUp()
+    const projectile = projectileGame.choices[0]
+    expect(projectile.effects).toContainEqual({ key: 'attackForm', value: 0 })
+    projectileGame.selectSkill(projectile.id)
+    expect(projectileGame.snapshot()).toMatchObject({ attackFormLevel: 2 })
+
+    const ultimateGame = createGame() as any
+    ultimateGame.level = 2
+    ultimateGame.levelUp()
+    const ultimate = ultimateGame.choices[1]
+    expect(ultimate.effects).toContainEqual({ key: 'ultForm', value: 0 })
+    ultimateGame.selectSkill(ultimate.id)
+    expect(ultimateGame.snapshot()).toMatchObject({ ultimateFormLevel: 2 })
+
+    projectileGame.level = 5
+    projectileGame.levelUp()
+    expect(projectileGame.choices[0].effects).not.toContainEqual({ key: 'attackForm', value: 0 })
+  })
+
+  it('keeps form-changing cards out of ordinary level-up choices', () => {
+    const game = createGame() as any
+    game.level = 2
+    const choices = game.rollChoices()
+    expect(choices.every((skill: { effects: Array<{ key: string }> }) => skill.effects.every((effect) => effect.key !== 'attackForm' && effect.key !== 'ultForm'))).toBe(true)
+    expect(choices.filter((skill: { track: string }) => skill.track === 'wingman').every((skill: { effects: Array<{ key: string }> }) => skill.effects.some((effect) => effect.key === 'addWingman'))).toBe(true)
   })
 
   it('keeps inherited bonuses when switching forms and upgrades repeated forms along their own path', () => {

@@ -96,8 +96,8 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
           <div className="veil">
             <div className="panel skill-panel">
               <p className="panel-kicker">{snap.level % 3 === 0 ? `第 ${snap.level} 级 · 三轨专精` : '等级提升'}</p>
-              <h2>{snap.level % 3 === 0 ? '形态突破' : '选择升级'}</h2>
-              <p className="sub">{snap.level % 3 === 0 ? '固定出现子弹、大招、灵宠三条路线。首次解锁留下永久传承，再次选择则沿该形态继续升级。' : '选一个，立即生效。每 3 级会进入一次三轨专精。'}</p>
+              <h2>{snap.level % 3 === 0 ? '三轨进阶' : '选择升级'}</h2>
+              <p className="sub">{snap.level % 3 === 0 ? '固定出现子弹、大招、灵宠三条路线；可以强化当前形态，也可以在后续节点解锁新形态。' : '选一个，立即生效。每 3 级会进入一次三轨专精。'}</p>
               <div className="skill-options">
                 {snap.choices.map((choice) => (
                   <button key={choice.id} className={`skill-card skill-${choice.track}`} onClick={() => gameRef.current?.selectSkill(choice.id)}>

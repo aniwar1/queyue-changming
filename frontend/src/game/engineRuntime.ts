@@ -462,33 +462,49 @@ export class WangRongGame {
     return Math.max(95, Math.round((68 + level * 24 + level * level * 3) * this.stats.nextXpMul))
   }
   private rollChoices(): SkillDef[] {
-    let pool = this.config.skills.filter((skill) => !this.acquired.has(skill.id))
-    if (pool.length < 3) { this.acquired.clear(); pool = this.config.skills.slice() }
     if (this.level > 1 && this.level % 3 === 0) {
       return [this.pickMilestoneChoice('projectile'), this.pickMilestoneChoice('ultimate'), this.pickMilestoneChoice('wingman')]
+    }
+    const candidates = this.config.skills.filter((skill) => this.canOfferSkill(skill, false))
+    let pool = candidates.filter((skill) => !this.acquired.has(skill.id))
+    if (pool.length < 3) {
+      for (const skill of candidates) this.acquired.delete(skill.id)
+      pool = candidates.slice()
     }
     const result: SkillDef[] = []
     while (result.length < 3 && pool.length) { const picked = this.pickWeighted(pool); result.push(picked); pool = pool.filter((skill) => skill.id !== picked.id) }
     return result
   }
+  private canOfferSkill(skill: SkillDef, milestone: boolean): boolean {
+    const keys = new Set(skill.effects.map((effect) => effect.key))
+    if (!milestone && (keys.has('attackForm') || keys.has('ultForm'))) return false
+    const petUpgradeKeys: SkillEffectKey[] = ['wingmanDamage', 'wingmanRate', 'wingmanRange', 'wingmanPierce', 'wingmanSplash']
+    const addsPet = keys.has('addWingman')
+    const upgradesPet = petUpgradeKeys.some((key) => keys.has(key))
+    if (this.wingmen.length === 0 && upgradesPet && !addsPet) return false
+    if (this.wingmen.length >= 8 && addsPet && !upgradesPet) return false
+    return true
+  }
   private pickMilestoneChoice(track: 'projectile' | 'ultimate' | 'wingman'): SkillDef {
-    const trackPool = this.config.skills.filter((skill) => skill.track === track)
+    const trackPool = this.config.skills.filter((skill) => skill.track === track && this.canOfferSkill(skill, true))
     if (track === 'wingman') {
-      const recruits = trackPool.filter((skill) => skill.effects.some((effect) => effect.key === 'addWingman'))
-      return this.pickWeighted(recruits.length ? recruits : trackPool)
+      return this.pickWeighted(trackPool)
     }
     const key: SkillEffectKey = track === 'projectile' ? 'attackForm' : 'ultForm'
     const levels = track === 'projectile' ? this.attackFormLevels : this.ultimateFormLevels
     const current = track === 'projectile' ? this.stats.attackForm : this.stats.ultForm
     const forms = trackPool.filter((skill) => skill.effects.some((effect) => effect.key === key))
     const milestone = Math.floor(this.level / 3)
-    const wantsUpgrade = milestone % 2 === 0
-    const preferred = forms.filter((skill) => {
+    const currentLevel = levels.get(current) ?? 1
+    const currentChoices = forms.filter((skill) => skill.effects.some((effect) => effect.key === key && effect.value === current))
+    const alternatives = forms.filter((skill) => skill.effects.some((effect) => effect.key === key && effect.value !== current))
+    const unowned = alternatives.filter((skill) => {
       const form = skill.effects.find((effect) => effect.key === key)?.value ?? -1
-      return wantsUpgrade ? form === current : !levels.has(form)
+      return !levels.has(form)
     })
-    const fallback = forms.filter((skill) => skill.effects.some((effect) => effect.key === key && effect.value === current))
-    return this.pickWeighted(preferred.length ? preferred : fallback.length ? fallback : forms.length ? forms : trackPool)
+    const offersFormChange = currentLevel >= 2 && milestone % 2 === 0
+    const preferred = offersFormChange ? (unowned.length ? unowned : alternatives) : currentChoices
+    return this.pickWeighted(preferred.length ? preferred : currentChoices.length ? currentChoices : forms.length ? forms : trackPool)
   }
   private pickWeighted(pool: SkillDef[]): SkillDef {
     const fallback = pool[0] ?? this.config.skills[0]
