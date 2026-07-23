@@ -123,31 +123,57 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
                 <X size={18} aria-hidden="true" />
               </button>
             </header>
-            <table>
-              <thead>
-                <tr><th>路线</th><th>类型</th><th>伤害</th><th>等级</th></tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th>子弹</th>
-                  <td>{snap?.projectileType ?? snap?.attackFormName ?? '初式'}</td>
-                  <td>{formatDamage(snap?.projectileDamage ?? 0)} <small>单发</small></td>
-                  <td>Lv.{snap?.projectileLevel ?? snap?.attackFormLevel ?? 1}</td>
-                </tr>
-                <tr>
-                  <th>灵宠</th>
-                  <td>{snap?.petType ?? (spiritNames.length ? spiritNames.join('、') : '尚未契约')}</td>
-                  <td>{formatDamageRange(snap?.petDamageMin ?? 0, snap?.petDamageMax ?? 0)} <small>单击</small></td>
-                  <td>Lv.{snap?.petLevel ?? snap?.spiritLevel ?? 0}</td>
-                </tr>
-                <tr>
-                  <th>大招</th>
-                  <td>{snap?.ultimateType ?? snap?.ultimateFormName ?? '万剑归宗'}</td>
-                  <td>{formatDamage(snap?.ultimateDamage ?? 0)} <small>整套直击</small></td>
-                  <td>Lv.{snap?.ultimateLevel ?? snap?.ultimateFormLevel ?? 1}</td>
-                </tr>
-              </tbody>
-            </table>
+            <section className="sheet-section" aria-labelledby="core-stats-heading">
+              <h3 id="core-stats-heading">实时战斗属性</h3>
+              <table className="core-stats-table">
+                <tbody>
+                  <tr>
+                    <th>攻击力</th>
+                    <td>{formatStat(snap?.attackPower ?? 0)}</td>
+                    <th>攻击速度</th>
+                    <td>{formatRate(snap?.attacksPerSecond ?? 0)} <small>次 / 秒</small></td>
+                  </tr>
+                  <tr>
+                    <th>{snap?.pierceKind ?? '穿透'}</th>
+                    <td>{snap?.pierceCount ?? 0} <small>个目标</small></td>
+                    <th>暴击率</th>
+                    <td>{formatPercent(snap?.critChancePercent ?? 0)}</td>
+                  </tr>
+                  <tr>
+                    <th>暴击伤害</th>
+                    <td colSpan={3}>{formatPercent(snap?.critDamagePercent ?? 0)} <small>暴击总伤害</small></td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+            <section className="sheet-section" aria-labelledby="growth-routes-heading">
+              <h3 id="growth-routes-heading">成长路线</h3>
+              <table className="growth-routes-table">
+                <thead>
+                  <tr><th>路线</th><th>类型</th><th>伤害</th><th>等级</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th>子弹</th>
+                    <td>{snap?.projectileType ?? snap?.attackFormName ?? '初式'}</td>
+                    <td>{formatDamage(snap?.projectileDamage ?? 0)} <small>单发</small></td>
+                    <td>Lv.{snap?.projectileLevel ?? snap?.attackFormLevel ?? 1}</td>
+                  </tr>
+                  <tr>
+                    <th>灵宠</th>
+                    <td>{snap?.petType ?? (spiritNames.length ? spiritNames.join('、') : '尚未契约')}</td>
+                    <td>{formatDamageRange(snap?.petDamageMin ?? 0, snap?.petDamageMax ?? 0)} <small>单击</small></td>
+                    <td>Lv.{snap?.petLevel ?? snap?.spiritLevel ?? 0}</td>
+                  </tr>
+                  <tr>
+                    <th>大招</th>
+                    <td>{snap?.ultimateType ?? snap?.ultimateFormName ?? '万剑归宗'}</td>
+                    <td>{formatDamage(snap?.ultimateDamage ?? 0)} <small>整套直击</small></td>
+                    <td>Lv.{snap?.ultimateLevel ?? snap?.ultimateFormLevel ?? 1}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
             <footer>
               <span>瞄准鼠标后释放大招</span>
               <button
@@ -270,6 +296,18 @@ function formatDamage(value: number): string {
 function formatDamageRange(min: number, max: number): string {
   if (min === max) return formatDamage(min)
   return `${formatDamage(min)}–${formatDamage(max)}`
+}
+
+function formatStat(value: number): string {
+  return value.toLocaleString(undefined, { maximumFractionDigits: 1 })
+}
+
+function formatRate(value: number): string {
+  return value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+function formatPercent(value: number): string {
+  return `${value.toLocaleString(undefined, { maximumFractionDigits: 1 })}%`
 }
 
 function SpiritSigil({ count }: { count: number }) {

@@ -196,6 +196,8 @@ export interface GameSnapshot {
   projectileType: string; projectileDamage: number; projectileLevel: number
   petType: string; petDamageMin: number; petDamageMax: number; petLevel: number
   ultimateType: string; ultimateDamage: number; ultimateLevel: number
+  attackPower: number; attacksPerSecond: number; pierceCount: number; pierceKind: '穿透' | '传导'
+  critChancePercent: number; critDamagePercent: number
 }
 export interface GameCallbacks { onState: (snapshot: GameSnapshot) => void }
 export interface GameOptions { config: GameConfig; hero: HeroDef; audio: GameAudio | null }
@@ -442,6 +444,11 @@ export class WangRongGame {
       petDamageMin: this.combatValue(petDamage.min), petDamageMax: this.combatValue(petDamage.max), petLevel: this.spiritLevel,
       ultimateType: ultimateFormName, ultimateDamage: this.combatValue(this.ultimateTotalDamage(ultimateProfile, this.enemies.filter((enemy) => enemy.hp > 0).length)),
       ultimateLevel,
+      attackPower: this.combatValue(this.stats.boltDamage),
+      attacksPerSecond: Math.round(6000 / this.fireCd()) / 100,
+      pierceCount: this.effectivePierceCount(), pierceKind: this.stats.attackForm === 8 ? '传导' : '穿透',
+      critChancePercent: this.combatValue(this.stats.critChance * 100),
+      critDamagePercent: this.combatValue(this.stats.critDamage * 100),
     }
   }
   castUltimate(): void { this.castUlt() }
@@ -1043,6 +1050,10 @@ export class WangRongGame {
   private projectileDamage(): number {
     const formMultiplier = this.stats.attackForm === 3 ? .72 : this.stats.attackForm === 9 ? .68 : 1
     return this.stats.boltDamage * formMultiplier
+  }
+  private effectivePierceCount(): number {
+    const basePierce = Math.max(0, Math.floor(this.stats.boltPierce))
+    return this.stats.attackForm === 0 ? 4 + Math.max(0, basePierce - 1) : basePierce
   }
   private spiritDamageRange(): { min: number; max: number } {
     if (!this.wingmen.length) return { min: 0, max: 0 }

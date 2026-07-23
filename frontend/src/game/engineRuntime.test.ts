@@ -107,6 +107,41 @@ describe('data-driven attack forms', () => {
     expect(game.fireCd()).toBe(11)
   })
 
+  it('reports live character combat stats using the values that resolve attacks', () => {
+    const game = createGame() as any
+
+    expect(game.snapshot()).toMatchObject({
+      attackPower: 5,
+      attacksPerSecond: 2.73,
+      pierceCount: 4,
+      pierceKind: '穿透',
+      critChancePercent: 4,
+      critDamagePercent: 175,
+    })
+
+    game.applyEffect('boltDamage', 1.5)
+    game.applyEffect('fireRate', .2)
+    game.applyEffect('boltPierce', 1)
+    game.applyEffect('critChance', .05)
+    game.applyEffect('critDamage', .25)
+
+    expect(game.snapshot()).toMatchObject({
+      attackPower: 6.5,
+      attacksPerSecond: 3.33,
+      pierceCount: 5,
+      pierceKind: '穿透',
+      critChancePercent: 9,
+      critDamagePercent: 200,
+    })
+  })
+
+  it('labels the laser pierce value as its actual lightning-chain transfer count', () => {
+    const engineer = gameConfigFixture.heroes.find((hero) => hero.attackKind === 'laser')!
+    const game = createGame(config, engineer)
+
+    expect(game.snapshot()).toMatchObject({ pierceCount: 1, pierceKind: '传导' })
+  })
+
   it('raises experience requirements and opens fixed three-track milestones every third level', () => {
     const game = createGame() as any
     expect(game.snapshot().nextXp).toBeGreaterThan(58)

@@ -491,6 +491,18 @@
   color: var(--gold-soft);
 }
 
+.sheet-section + .sheet-section {
+  margin-top: 12px;
+}
+
+.sheet-section h3 {
+  margin: 0 0 6px;
+  color: var(--text-faint);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+
 .character-sheet table {
   width: 100%;
   border-collapse: collapse;
@@ -506,6 +518,34 @@
   vertical-align: middle;
 }
 
+.core-stats-table th,
+.core-stats-table td {
+  padding-block: 8px;
+}
+
+.core-stats-table th {
+  width: 72px;
+  color: var(--text-faint);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.core-stats-table td {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+
+.core-stats-table td:nth-child(2) {
+  width: 70px;
+}
+
+.core-stats-table small {
+  display: inline;
+  margin: 0 0 0 3px;
+}
+
 .character-sheet thead th {
   color: var(--text-faint);
   font-size: 8px;
@@ -513,32 +553,32 @@
   letter-spacing: .12em;
 }
 
-.character-sheet thead th:first-child,
-.character-sheet tbody th {
+.growth-routes-table thead th:first-child,
+.growth-routes-table tbody th {
   width: 48px;
 }
 
-.character-sheet thead th:nth-child(2) {
+.growth-routes-table thead th:nth-child(2) {
   width: 36%;
 }
 
-.character-sheet thead th:nth-child(4) {
+.growth-routes-table thead th:nth-child(4) {
   width: 48px;
 }
 
-.character-sheet tbody th {
+.growth-routes-table tbody th {
   color: var(--gold-soft);
   font-size: 10px;
 }
 
-.character-sheet tbody td {
+.growth-routes-table tbody td {
   overflow-wrap: anywhere;
   color: var(--text-soft);
   font-weight: 750;
 }
 
-.character-sheet tbody td:nth-child(3),
-.character-sheet tbody td:nth-child(4) {
+.growth-routes-table tbody td:nth-child(3),
+.growth-routes-table tbody td:nth-child(4) {
   color: var(--text);
   white-space: nowrap;
 }

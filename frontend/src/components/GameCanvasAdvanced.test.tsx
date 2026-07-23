@@ -41,6 +41,12 @@ const snapshot = {
   ultimateType: '天陨星火',
   ultimateDamage: 486,
   ultimateLevel: 4,
+  attackPower: 18.5,
+  attacksPerSecond: 3.75,
+  pierceCount: 5,
+  pierceKind: '穿透',
+  critChancePercent: 22.5,
+  critDamagePercent: 210,
 }
 
 const start = vi.fn()
@@ -103,6 +109,18 @@ describe('GameCanvasAdvanced boot flow', () => {
     expect(screen.queryByRole('button', { name: '暂停战斗' })).not.toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: '人物属性' }))
     const sheet = screen.getByRole('complementary', { name: '人物属性面板' })
+    expect(sheet).toHaveTextContent('实时战斗属性')
+    expect(sheet).toHaveTextContent('攻击力')
+    expect(sheet).toHaveTextContent('18.5')
+    expect(sheet).toHaveTextContent('攻击速度')
+    expect(sheet).toHaveTextContent('3.75')
+    expect(sheet).toHaveTextContent('穿透')
+    expect(sheet).toHaveTextContent('5')
+    expect(sheet).toHaveTextContent('暴击率')
+    expect(sheet).toHaveTextContent('22.5%')
+    expect(sheet).toHaveTextContent('暴击伤害')
+    expect(sheet).toHaveTextContent('210%')
+    expect(sheet).toHaveTextContent('成长路线')
     expect(sheet).toHaveTextContent('却月弧光')
     expect(sheet).toHaveTextContent('12.5')
     expect(sheet).toHaveTextContent('Lv.2')
