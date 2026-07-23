@@ -247,6 +247,34 @@ describe('data-driven attack forms', () => {
     expect(game.bolts).toHaveLength(0)
   })
 
+  it('stops the continuous laser at the first monster and leaves hostile shots behind it intact', () => {
+    const engineer = gameConfigFixture.heroes.find((hero) => hero.attackKind === 'laser')!
+    const game = createGame(config, engineer) as any
+    const blocker = game.makeEnemy(monster({ id: 'blocker' }), 360, [])
+    blocker.x = 300
+    game.enemies = [blocker]
+    game.aimX = 1100
+    game.aimY = 360
+    game.enemyBolts = [
+      { x: 250, y: 360, vx: 0, vy: 0, r: 5, dmg: 2, age: 0, color: 'rgb(200,40,40)', ownerUid: 1 },
+      { x: 450, y: 360, vx: 0, vy: 0, r: 5, dmg: 2, age: 0, color: 'rgb(200,40,40)', ownerUid: 2 },
+    ]
+
+    const lineTo = vi.fn()
+    game.ctx = {
+      save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo, stroke: vi.fn(),
+      lineCap: 'butt', globalAlpha: 1, strokeStyle: '', lineWidth: 1,
+    }
+    game.firing = true
+    game.drawContinuousLaser()
+    game.fireAttack()
+
+    const renderedEndX = lineTo.mock.calls[0][0]
+    expect(renderedEndX).toBeLessThan(blocker.x)
+    expect(renderedEndX).toBeGreaterThan(250)
+    expect(game.enemyBolts.map((bolt: { ownerUid: number }) => bolt.ownerUid)).toEqual([2])
+  })
+
   it('uses attack speed to shorten continuous-laser damage intervals', () => {
     const engineer = gameConfigFixture.heroes.find((hero) => hero.attackKind === 'laser')!
     const normal = createGame(config, engineer) as any
