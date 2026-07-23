@@ -1,14 +1,46 @@
-import { ArrowLeft, Crosshair, Music, Play, Radio, RefreshCw, Sparkles, Swords, Volume2, VolumeX, Zap } from 'lucide-react'
+import { ArrowLeft, BookOpen, ChevronRight, Crosshair, Music, Play, Radio, RefreshCw, SkipForward, Sparkles, Swords, Volume2, VolumeX, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import homeHeroesArt from './assets/home-heroes-3d-v1.webp'
 import heroPeiLingxiaoArt from './assets/hero-peilingxiao-3d-v2.webp'
 import heroShenYaoArt from './assets/hero-shenyao-3d-v2.webp'
 import heroWangRongrongArt from './assets/hero-wangrongrong-3d-v2.webp'
+import prologueComicArt from './assets/prologue-queyue-comic-v1.png'
 import GameCanvas from './components/GameCanvasAdvanced'
 import { GameAudio } from './game/audio'
 import { fetchGameConfig, type GameConfig, type HeroDef } from './game/runtimeConfig'
 
-type Screen = 'menu' | 'heroes' | 'play'
+type Screen = 'menu' | 'prologue' | 'heroes' | 'play'
+
+const PROLOGUE_PANELS = [
+  {
+    marker: '壹',
+    kicker: '十七城熄',
+    title: '天下只剩这一城',
+    copy: '天穹像一面被箭簇射裂的鼓。朔风越过十七座已熄的城，把亡者的灯火吹到却月关下。关外不是军阵，是一片会呼吸的黑海；每一次起伏，人间便少一个名字。',
+    visualAlt: '残月下的却月孤城被无边妖潮与烽火包围',
+  },
+  {
+    marker: '贰',
+    kicker: '月门裂',
+    title: '门闩朝外，符钉向内',
+    copy: '世人都说月门护城。只有守门人才知道，它封住的从来不是关外的敌军，而是三百年前坠入人间的那轮月。今夜，第一枚符钉烧成了灰。城墙没有响，众人的影子却同时跪了下去。',
+    visualAlt: '城下的青铜月门崩裂，银色灾光从封印中涌出',
+  },
+  {
+    marker: '叁',
+    kicker: '三人立',
+    title: '无人说守得住',
+    copy: '王荣荣把父亲的残旗缠上长刃；沈曜为机关填入最后一枚心核，代价是它一旦熄灭，他的双眼也将永暗；裴凌霄拔剑只出半寸，剑鸣便压住了全城哭声。他们只说：天亮以前，谁也别从这里过去。',
+    visualAlt: '女将、机关师与剑客迎着暴雨和燃烧的战旗立在城头',
+  },
+  {
+    marker: '肆',
+    kicker: '却月明',
+    title: '把长夜杀到天明',
+    copy: '子时三刻，外城陷落。月门在他们身后睁开，银白洪流照见万万张饥饿的脸。所有退路都成了身后的光。后来史官写：此役无援军，无神明，只有三个人，替一座将死的城，把长夜杀到了天明。',
+    visualAlt: '却月大阵照亮战场，三位守将迎向压城而来的妖潮',
+  },
+] as const
 
 const HERO_ART: Record<HeroDef['attackKind'], string> = {
   wave: heroWangRongrongArt,
@@ -54,7 +86,7 @@ export default function App() {
 
   const goBack = () => {
     if (screen === 'play') setScreen('heroes')
-    else setScreen('menu')
+    else if (screen === 'heroes' || screen === 'prologue') setScreen('menu')
   }
 
   return (
@@ -92,8 +124,9 @@ export default function App() {
 
       <main className={'stage-grid is-' + screen}>
         <div className="primary-stage">
-          {screen === 'menu' && <MissionBrief ready={Boolean(config)} error={configError} onRetry={() => setLoadKey((key) => key + 1)} onPlay={() => setScreen('heroes')} />}
-          {screen === 'heroes' && config && <HeroSelect heroes={config.heroes} onSelect={chooseHero} />}
+          {screen === 'menu' && <MissionBrief ready={Boolean(config)} error={configError} onRetry={() => setLoadKey((key) => key + 1)} onPlay={() => setScreen('prologue')} />}
+          {screen === 'prologue' && <OpeningComic onComplete={() => setScreen('heroes')} onExit={() => setScreen('menu')} />}
+          {screen === 'heroes' && config && <HeroSelect heroes={config.heroes} onSelect={chooseHero} onReplay={() => setScreen('prologue')} />}
           {screen === 'play' && config && selectedHero && <GameCanvas config={config} hero={selectedHero} audio={audioRef.current} />}
         </div>
       </main>
@@ -110,13 +143,13 @@ function MissionBrief({ ready, error, onRetry, onPlay }: { ready: boolean; error
         <p className="mission-kicker">卷一 · 却月</p>
         <h2 id="mission-title">却月长明</h2>
         <p className="mission-lead">
-          烽火逼近城关，三将皆已披甲。今夜，守住却月阵。
+          十七城尽熄，月门将裂。三个人守在天下最后一道关上。
         </p>
         <div className="launch-row">
           {error ? (
             <button type="button" className="btn btn-primary launch-button" onClick={onRetry}><RefreshCw size={18} aria-hidden="true" />重新加载</button>
           ) : (
-            <button type="button" className="btn btn-primary launch-button" onClick={onPlay} disabled={!ready}><Play size={18} fill="currentColor" aria-hidden="true" />{ready ? '择将入阵' : '正在备战'}</button>
+            <button type="button" className="btn btn-primary launch-button" onClick={onPlay} disabled={!ready}><BookOpen size={18} aria-hidden="true" />{ready ? '展开战卷' : '正在备战'}</button>
           )}
           <span className="launch-note"><Crosshair size={15} aria-hidden="true" />鼠标、键盘与触控皆可</span>
         </div>
@@ -126,11 +159,84 @@ function MissionBrief({ ready, error, onRetry, onPlay }: { ready: boolean; error
   )
 }
 
-function HeroSelect({ heroes, onSelect }: { heroes: HeroDef[]; onSelect: (hero: HeroDef) => void }) {
+function OpeningComic({ onComplete, onExit }: { onComplete: () => void; onExit: () => void }) {
+  const [revealed, setRevealed] = useState(1)
+  const isComplete = revealed === PROLOGUE_PANELS.length
+
+  const advance = () => {
+    if (isComplete) onComplete()
+    else setRevealed((count) => Math.min(PROLOGUE_PANELS.length, count + 1))
+  }
+
+  return (
+    <section className="prologue" aria-labelledby="prologue-title">
+      <header className="prologue-heading">
+        <div>
+          <p className="mission-kicker">序章 · 景曜三十一年</p>
+          <h2 id="prologue-title">朔月围城</h2>
+          <p>十七城尽熄，天下的夜在却月关前停了下来。</p>
+        </div>
+        <div className="prologue-actions">
+          <button type="button" className="prologue-skip" aria-label="封卷返回首页" onClick={onExit}>
+            <ArrowLeft size={16} aria-hidden="true" />
+            封卷
+          </button>
+          <button type="button" className="prologue-skip" aria-label="跳至择将" onClick={onComplete}>
+            <SkipForward size={16} aria-hidden="true" />
+            择将
+          </button>
+        </div>
+      </header>
+
+      <div className="comic-page" aria-live="polite">
+        {PROLOGUE_PANELS.map((panel, index) => {
+          const isRevealed = index < revealed
+          const isCurrent = index === revealed - 1
+          return (
+            <article
+              className={`comic-panel comic-panel-${index + 1}${isRevealed ? ' is-revealed' : ''}${isCurrent ? ' is-current' : ''}`}
+              key={panel.marker}
+              aria-hidden={!isRevealed}
+              aria-current={isCurrent ? 'step' : undefined}
+              role="group"
+              aria-label={panel.visualAlt}
+              style={{ backgroundImage: `url(${prologueComicArt})` }}
+            >
+              <div className="comic-caption">
+                <span className="comic-marker">{panel.marker}</span>
+                <div>
+                  <p>{panel.kicker}</p>
+                  <h3>{panel.title}</h3>
+                  <blockquote>{panel.copy}</blockquote>
+                </div>
+              </div>
+            </article>
+          )
+        })}
+      </div>
+
+      <footer className="prologue-controls">
+        <div className="comic-progress" aria-label={`战卷进度 ${revealed} / ${PROLOGUE_PANELS.length}`}>
+          {PROLOGUE_PANELS.map((panel, index) => <i className={index < revealed ? 'is-lit' : ''} key={panel.marker} />)}
+          <span>{revealed} / {PROLOGUE_PANELS.length}</span>
+        </div>
+        <button type="button" className="btn prologue-next" onClick={advance}>
+          {isComplete ? <Play size={18} fill="currentColor" aria-hidden="true" /> : <ChevronRight size={19} aria-hidden="true" />}
+          {isComplete ? '择将赴关' : '翻开下一格'}
+        </button>
+      </footer>
+    </section>
+  )
+}
+
+function HeroSelect({ heroes, onSelect, onReplay }: { heroes: HeroDef[]; onSelect: (hero: HeroDef) => void; onReplay: () => void }) {
   return (
     <section className="hero-select" aria-labelledby="hero-select-title">
       <header className="hero-select-heading">
-        <p className="mission-kicker">三将待命</p>
+        <div className="hero-select-kicker-row">
+          <p className="mission-kicker">三将待命</p>
+          <button type="button" className="story-replay" onClick={onReplay}><BookOpen size={14} aria-hidden="true" />重读序章</button>
+        </div>
         <h2 id="hero-select-title">选择初始人物</h2>
         <p>人物的伤害、攻速、暴击率和初始攻击形态都不同，进入战场后仍可通过升级切换其他形态。</p>
       </header>

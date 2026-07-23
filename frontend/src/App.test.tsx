@@ -15,9 +15,9 @@ describe('App without the score ledger', () => {
   it('keeps the menu focused on entering the battlefield', async () => {
     render(<App />)
 
-    expect(await screen.findByRole('button', { name: '择将入阵' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '展开战卷' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '月下城关前并肩而立的女将、机关师与剑客' })).toBeInTheDocument()
-    expect(screen.getByText('烽火逼近城关，三将皆已披甲。今夜，守住却月阵。')).toBeInTheDocument()
+    expect(screen.getByText('十七城尽熄，月门将裂。三个人守在天下最后一道关上。')).toBeInTheDocument()
     expect(screen.queryByText(/换弹道|结同伴/)).not.toBeInTheDocument()
     expect(screen.queryByText('瞄准攻击')).not.toBeInTheDocument()
     expect(screen.queryByText('释放大招')).not.toBeInTheDocument()
@@ -25,9 +25,28 @@ describe('App without the score ledger', () => {
     expect(screen.queryByText(/折桂录|阵中名次|重读名录|同榜竞逐/)).not.toBeInTheDocument()
   })
 
+  it('reveals the four-part siege story before hero selection', async () => {
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: '展开战卷' }))
+
+    expect(screen.getByRole('heading', { name: '朔月围城' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '残月下的却月孤城被无边妖潮与烽火包围' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '城下的青铜月门崩裂，银色灾光从封印中涌出' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '翻开下一格' }))
+    expect(screen.getByRole('group', { name: '城下的青铜月门崩裂，银色灾光从封印中涌出' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '翻开下一格' }))
+    fireEvent.click(screen.getByRole('button', { name: '翻开下一格' }))
+
+    expect(screen.getByText('把长夜杀到天明')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '择将赴关' }))
+    expect(screen.getByRole('button', { name: '选择王荣荣' })).toBeInTheDocument()
+  })
+
   it('offers three distinct starting heroes before the battlefield', async () => {
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: '择将入阵' }))
+    fireEvent.click(await screen.findByRole('button', { name: '展开战卷' }))
+    fireEvent.click(screen.getByRole('button', { name: '跳至择将' }))
 
     expect(screen.getByRole('button', { name: '选择王荣荣' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '选择沈曜' })).toBeInTheDocument()
@@ -40,6 +59,9 @@ describe('App without the score ledger', () => {
     expect(screen.getByText('50%')).toBeInTheDocument()
     expect(screen.getByText('104%')).toBeInTheDocument()
     expect(screen.getByText('37%')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '重读序章' }))
+    expect(screen.getByRole('heading', { name: '朔月围城' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '跳至择将' }))
     fireEvent.click(screen.getByRole('button', { name: '选择王荣荣' }))
     expect(await screen.findByText('战场已就绪')).toBeInTheDocument()
     expect(screen.queryByText(/折桂录|阵中名次|重读名录|同榜竞逐/)).not.toBeInTheDocument()
