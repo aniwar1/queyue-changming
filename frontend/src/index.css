@@ -487,9 +487,8 @@ canvas:focus-visible {
   background-repeat: no-repeat;
   background-size: 200% 200%;
   opacity: .09;
-  filter: grayscale(.9) brightness(.48);
   transform: scale(.988);
-  transition: opacity 520ms var(--ease), filter 520ms var(--ease), transform 520ms var(--ease), border-color 520ms var(--ease);
+  transition: opacity 520ms var(--ease), transform 520ms var(--ease), border-color 520ms var(--ease);
 }
 
 .comic-panel-1 { background-position: 0 0; }
@@ -507,7 +506,6 @@ canvas:focus-visible {
 
 .comic-panel.is-revealed {
   opacity: 1;
-  filter: saturate(.92) contrast(1.03);
   transform: none;
 }
 
@@ -518,8 +516,8 @@ canvas:focus-visible {
 }
 
 @keyframes comic-reveal {
-  from { opacity: .1; filter: grayscale(.9) brightness(.54); transform: scale(.985); }
-  to { opacity: 1; filter: saturate(.92) contrast(1.03); transform: none; }
+  from { opacity: .1; transform: scale(.985); }
+  to { opacity: 1; transform: none; }
 }
 
 .comic-caption {
