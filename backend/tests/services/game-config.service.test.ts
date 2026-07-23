@@ -3,15 +3,15 @@ import { assertCompleteGameConfig, runtimeMonsterFromRow } from '../../src/servi
 
 describe('game config completeness', () => {
   it('rejects a catalog that loses one of the three starting heroes', () => {
-    expect(() => assertCompleteGameConfig({ skills: 100, stages: 10, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 8, heroes: 2, partners: 120, audioCues: 13 })).toThrow('heroes 应为 3')
+    expect(() => assertCompleteGameConfig({ skills: 100, stages: 10, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 10, heroes: 2, partners: 120, audioCues: 13 })).toThrow('heroes 应为 3')
   })
 
   it('accepts the complete ten-stage production catalog', () => {
-    expect(() => assertCompleteGameConfig({ skills: 100, stages: 10, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 8, heroes: 3, partners: 120, audioCues: 13 })).not.toThrow()
+    expect(() => assertCompleteGameConfig({ skills: 100, stages: 10, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 10, heroes: 3, partners: 120, audioCues: 13 })).not.toThrow()
   })
 
   it('rejects the retired six-stage catalog', () => {
-    expect(() => assertCompleteGameConfig({ skills: 100, stages: 6, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 8, heroes: 3, partners: 120, audioCues: 13 })).toThrow('stages 应为 10')
+    expect(() => assertCompleteGameConfig({ skills: 100, stages: 6, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 10, heroes: 3, partners: 120, audioCues: 13 })).toThrow('stages 应为 10')
   })
 
   it('maps the fourth boss barrage profile from dataset metadata', () => {

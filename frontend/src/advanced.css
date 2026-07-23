@@ -880,7 +880,10 @@ kbd {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .boot-status,
+  .boot-status {
+    display: none;
+  }
+
   .combat-command {
     position: fixed;
     z-index: 42;

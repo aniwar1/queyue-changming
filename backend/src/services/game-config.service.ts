@@ -163,11 +163,11 @@ export async function loadGameConfig(): Promise<GameConfig> {
   const counts = { skills: skills.length, stages: stages.length, minions: monsters.filter((m) => m.kind === 'minion').length, bosses: monsters.filter((m) => m.kind === 'boss').length, attackModes: attackModes.length, ultimateForms: ultimateForms.length, heroes: heroes.length, partners: partners.length, audioCues: audioCues.length }
   assertCompleteGameConfig(counts)
 
-  return { version: 'monster-barrage-10-stage-20260723', skills, monsters, stages, attackModes, ultimateForms, heroes, partners, audioCues }
+  return { version: 'moon-beacon-balance-v3-20260723', skills, monsters, stages, attackModes, ultimateForms, heroes, partners, audioCues }
 }
 
 export function assertCompleteGameConfig(counts: { skills: number; stages: number; minions: number; bosses: number; attackModes: number; ultimateForms: number; heroes: number; partners: number; audioCues: number }): void {
-  const expected = { skills: 100, stages: 10, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 8, heroes: 3, partners: 120, audioCues: 13 }
+  const expected = { skills: 100, stages: 10, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 10, heroes: 3, partners: 120, audioCues: 13 }
   const invalid = Object.entries(expected).filter(([key, count]) => counts[key as keyof typeof counts] !== count)
   if (invalid.length) throw new Error(`游戏配置不完整：${invalid.map(([key, count]) => `${key} 应为 ${count}`).join('，')}`)
 }

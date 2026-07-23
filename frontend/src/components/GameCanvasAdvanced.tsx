@@ -100,7 +100,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
           </button>
           <button className={`ult ult-button ${ultReady ? 'ult-ready' : ''}`} onClick={() => gameRef.current?.castUltimate()} disabled={!ultReady} title="释放大招">
             <span className="ult-key">{ultReady ? 'R' : Math.ceil((1 - (snap?.ultFrac ?? 0)) * 8)}</span>
-            <span className="ult-copy"><small>{snap?.ultimateFormName ?? '万剑归宗'} Lv.{snap?.ultimateFormLevel ?? 1}</small><b>{ultReady ? '可释放' : '剑阵蓄势'}</b></span>
+            <span className="ult-copy"><small>{snap?.ultimateFormName ?? '万剑归宗'} Lv.{snap?.ultimateFormLevel ?? 1}</small><b>{ultReady ? '可释放' : '神通蓄势'}</b></span>
           </button>
         </div>
       </header>
@@ -110,9 +110,9 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
         {isPaused && (
           <div className="veil pause-veil">
             <div className="panel pause-panel">
-              <p className="panel-kicker">却月闸 · 战局暂止</p>
-              <h2>城门仍在身后</h2>
-              <p className="sub">时间、敌军与所有弹道都已停住。准备好后，继续守住水门。</p>
+              <p className="panel-kicker">却月烽台 · 战局暂止</p>
+              <h2>天幕仍在身后</h2>
+              <p className="sub">时间、魔潮与所有弹道都已停住。准备好后，继续守住阵眼。</p>
               <div className="panel-actions">
                 <button className="btn" type="button" onClick={() => gameRef.current?.resume()}>
                   <Play size={17} fill="currentColor" aria-hidden="true" />
@@ -127,7 +127,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
             <div className="panel skill-panel">
               <p className="panel-kicker">{snap.level % 3 === 0 ? `第 ${snap.level} 级 · 三轨专精` : '等级提升'}</p>
               <h2>{snap.level % 3 === 0 ? '三轨进阶' : '选择升级'}</h2>
-              <p className="sub">{snap.level % 3 === 0 ? '固定出现子弹、大招、灵宠三条路线；切换形态或新增灵宠时，会自动继承当前路线等级。' : '选一个，立即生效。每 3 级会进入一次三轨专精。'}</p>
+              <p className="sub">{snap.level % 3 === 0 ? '固定出现子弹、大招、灵宠三条路线；子弹与大招首次定型后永久锁定，后续只能沿所选路线强化。' : '选一个，立即生效。每 3 级会进入一次三轨专精。'}</p>
               <div className="skill-options">
                 {snap.choices.map((choice) => (
                   <button key={choice.id} className={`skill-card skill-${choice.track}`} onClick={() => gameRef.current?.selectSkill(choice.id)}>

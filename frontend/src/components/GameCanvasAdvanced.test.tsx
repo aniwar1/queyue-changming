@@ -85,12 +85,14 @@ describe('GameCanvasAdvanced boot flow', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: '暂停战斗' }))
     expect(togglePause).toHaveBeenCalledOnce()
-    expect(screen.getByRole('heading', { name: '城门仍在身后' })).toBeInTheDocument()
-    expect(screen.getByText(/时间、敌军与所有弹道都已停住/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '天幕仍在身后' })).toBeInTheDocument()
+    expect(screen.getByText(/时间、魔潮与所有弹道都已停住/)).toBeInTheDocument()
+    expect(screen.getByText(/继续守住阵眼/)).toBeInTheDocument()
+    expect(screen.queryByText(/却月闸|水门/)).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '继续守城' }))
     expect(resume).toHaveBeenCalledOnce()
-    expect(screen.queryByRole('heading', { name: '城门仍在身后' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '天幕仍在身后' })).not.toBeInTheDocument()
   })
 
   it('shows a recoverable error when the engine cannot start', async () => {
@@ -130,7 +132,7 @@ describe('GameCanvasAdvanced boot flow', () => {
 
     render(<GameCanvasAdvanced {...props} />)
     expect(await screen.findByText('三轨进阶')).toBeInTheDocument()
-    expect(screen.getByText(/自动继承当前路线等级/)).toBeInTheDocument()
+    expect(screen.getByText(/首次定型后永久锁定/)).toBeInTheDocument()
     expect(screen.getByText(/Lv\.2/)).toBeInTheDocument()
   })
 

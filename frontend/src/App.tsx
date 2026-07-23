@@ -4,10 +4,10 @@ import homeHeroesArt from './assets/home-heroes-3d-v1.webp'
 import heroPeiLingxiaoArt from './assets/hero-peilingxiao-3d-v2.webp'
 import heroShenYaoArt from './assets/hero-shenyao-3d-v2.webp'
 import heroWangRongrongArt from './assets/hero-wangrongrong-3d-v2.webp'
-import prologueDrainingMoatArt from './assets/prologue-queyue-01-draining-moat-v5.png'
-import prologueBrokenShaftArt from './assets/prologue-queyue-02-broken-shaft-v5.png'
-import prologuePosternRunArt from './assets/prologue-queyue-03-postern-run-v5.png'
-import prologueSluiceRestoredArt from './assets/prologue-queyue-04-sluice-restored-v5.png'
+import prologueSkyshieldFadesArt from './assets/prologue-queyue-01-skyshield-fades-v6.png'
+import prologueDarkBeaconArt from './assets/prologue-queyue-02-dark-beacon-v6.png'
+import prologueSkybridgeCrossingArt from './assets/prologue-queyue-03-skybridge-crossing-v6.png'
+import prologueMoonBeaconLitArt from './assets/prologue-queyue-04-moon-beacon-lit-v6.png'
 import GameCanvas from './components/GameCanvasAdvanced'
 import { GameAudio } from './game/audio'
 import { fetchGameConfig, type GameConfig, type HeroDef } from './game/runtimeConfig'
@@ -17,35 +17,35 @@ type Screen = 'menu' | 'prologue' | 'heroes' | 'play'
 const PROLOGUE_PANELS = [
   {
     marker: '壹',
-    kicker: '第三更 · 水退',
-    title: '北门未破，护城河先见了底',
-    copy: '城墙下传来一声闷雷，不是攻城槌，是引月渠塌了。河水贴着石壁往外退，鱼在泥里拍尾，埋在水下的鹿角一根根露出来。远处的妖火没有冲锋，它们在等一条干路。',
-    visualAlt: '雨夜北门仍然紧闭，三名守城人和老匠看着月牙形护城河迅速退水',
-    image: prologueDrainingMoatArt,
+    kicker: '子夜 · 月幕失色',
+    title: '月光从城上退了下去',
+    copy: '景曜城悬在万丈云海之上，千年来没有敌人越过护城天幕。今夜，城外一座烽台突然熄灭，银白穹顶像被夜色咬去一角。钟声沿九重城墙落下，万家窗火一层接一层地暗了。',
+    visualAlt: '云海山城笼罩在月光天幕中，城外烽台熄灭后天幕出现巨大暗缺口，三名守城人与老匠在城头眺望',
+    image: prologueSkyshieldFadesArt,
   },
   {
     marker: '贰',
-    kicker: '第三更一刻 · 断轴',
-    title: '城里的闸轮，只剩一场空转',
-    copy: '守门人把警铃摇到第三遍，闸轮仍纹丝不动。传动木轴已经断进暗渠，城内再使多少力，也送不到水门。唯一能落闸的手绞盘，在北门外的却月台。再迟半刻，兽群就能踩着河床直抵城门。',
-    visualAlt: '北门水闸机轴断裂，老匠向三名守城人指着门外唯一能手动落闸的却月台',
-    image: prologueBrokenShaftArt,
+    kicker: '子夜一刻 · 光路断绝',
+    title: '最后一座烽台，在城墙够不到的悬崖上',
+    copy: '城内的月轮仍在转，光却送不过断裂的悬空机轴。老匠指向云外那座黑塔：“却月烽台接住月光，才撑得起整座天幕。镜盘偏了，火种也灭了。城里再亮，照不到它；只有人在塔上，才能把光接回来。”',
+    visualAlt: '城内月轮与观星仪仍在发光，但传往孤峰却月烽台的机轴断裂，老匠向三名守城人说明必须到塔上重启',
+    image: prologueDarkBeaconArt,
   },
   {
     marker: '叁',
-    kicker: '第三更二刻 · 开偏门',
-    title: '三个人出城，不是迎敌，是去把城守住',
-    copy: '王荣荣背缆绳，沈曜扛绞杆，裴凌霄抱着三枚楔木。三人不带军旗，只带修闸的家伙。偏门只开七息，老匠攥住落锁的铁链：“闸落，我就关门。”王荣荣没有停步：“先关门，城里的人比我们要紧。”',
-    visualAlt: '三名守城人带着缆绳绞杆和楔木穿过狭窄偏门，赶往门外却月台修闸',
-    image: prologuePosternRunArt,
+    kicker: '子夜二刻 · 悬桥离城',
+    title: '她们过桥，不是迎敌，是去把天幕撑住',
+    copy: '王荣荣护着一盏城头长明火，沈曜背起镜盘绞柄，裴凌霄把登崖索缠在臂上。三人踏上悬桥，身后的城门随即闭合，铁链开始收桥。没有援军会跟来；只要烽台不灭，城门就不必为她们再开一次。',
+    visualAlt: '三名守城人携带长明火、镜盘绞柄和登崖索越过万丈云海悬桥，身后城门闭合并开始收桥',
+    image: prologueSkybridgeCrossingArt,
   },
   {
     marker: '肆',
-    kicker: '第三更三刻 · 闸落',
-    title: '水回来了，北门在她们身后紧闭',
-    copy: '绞盘咬住最后一齿，重闸轰然落下。黑水沿月牙形河道倒卷回来，刚露出的干路转眼没进急流。城头亮起一盏回应灯，敌阵的妖火却齐齐转向却月台。三人没有离开守城的位置，只是守城的位置，移到了门外。',
-    visualAlt: '三名守城人在门外却月台落下水闸，护城河重新涨起，紧闭城门亮灯回应',
-    image: prologueSluiceRestoredArt,
+    kicker: '子夜三刻 · 烽火接月',
+    title: '月光重新合拢，万魔也看见了她们',
+    copy: '镜盘转过最后一齿，长明火腾起一道照穿云海的光柱。天幕在景曜城上空重新合拢，城中万灯同时亮起。云外的翼魔却齐齐转向孤峰。三人没有离开城防——她们守住的，正是整座城最前面、也最孤独的一盏灯。',
+    visualAlt: '三名守城人在孤峰却月烽台重燃长明火并转正月镜，光柱修复山城天幕，远方翼魔转向烽台',
+    image: prologueMoonBeaconLitArt,
   },
 ] as const
 
@@ -57,16 +57,16 @@ const HERO_ART: Record<HeroDef['attackKind'], string> = {
 
 const HERO_NARRATIVE: Record<HeroDef['attackKind'], { title: string; description: string }> = {
   wave: {
-    title: '却月执灯人',
-    description: '她守着却月闸，也守着城中万家灯火。月刃横过，光潮会替她把逼近水门的妖群分开。',
+    title: '却月守烽人',
+    description: '她守着却月烽台，也守着城中万家灯火。月刃横过，光潮会替她把逼近阵眼的魔群分开。',
   },
   laser: {
     title: '曜塔燃心者',
-    description: '她以曜光锁住闸前水道；攻击速度决定伤害频率，光束命中后可向附近敌人传导 1 次。',
+    description: '她以曜光接续天幕断口；攻击速度决定伤害频率，光束命中后可向附近敌人传导 1 次。',
   },
   sword: {
     title: '凌云听雪客',
-    description: '她守在水门最窄处，推出缓慢而宽阔的剑罡；初始穿透 3 次，也可抵消敌方弹丸。',
+    description: '她守在断桥尽头，推出缓慢而宽阔的剑罡；初始穿透 3 次，也可抵消敌方弹丸。',
   },
 }
 
@@ -121,7 +121,7 @@ export default function App() {
             <h1 className="wordmark">王荣荣耀</h1>
           </div>
         </div>
-        <p className="tagline">城门未破，护城河却正在见底。</p>
+        <p className="tagline">城门未开，天幕却先暗了一角。</p>
         {screen !== 'menu' && (
           <div className="masthead-actions">
             {audioRef.current && (
@@ -165,7 +165,7 @@ function MissionBrief({ ready, error, onRetry, onPlay }: { ready: boolean; error
         <p className="mission-kicker">卷一 · 却月</p>
         <h2 id="mission-title">却月长明</h2>
         <p className="mission-lead">
-          敌军凿断引月渠，城内机轴也塌了。要让北门继续关着，守城的人必须到门外把却月闸落下。
+          城外的却月烽台熄了。它是护城天幕最后的阵眼，城内点不亮它；三人必须越过悬桥，把月光重新接回来。
         </p>
         <div className="launch-row">
           {error ? (
@@ -196,7 +196,7 @@ function OpeningComic({ onComplete, onExit }: { onComplete: () => void; onExit: 
         <div>
           <p className="mission-kicker">序章 · 景曜三十一年</p>
           <h2 id="prologue-title">朔月围城</h2>
-          <p>北门仍关着，护城河却在一尺一尺退去。</p>
+          <p>山城还浮在云上，罩住它的月光正在一寸一寸熄灭。</p>
         </div>
         <div className="prologue-actions">
           <button type="button" className="prologue-skip" aria-label="封卷返回首页" onClick={onExit}>
@@ -271,7 +271,7 @@ function HeroSelect({ heroes, onSelect, onReplay }: { heroes: HeroDef[]; onSelec
           <button type="button" className="story-replay" onClick={onReplay}><BookOpen size={14} aria-hidden="true" />重读序章</button>
         </div>
         <h2 id="hero-select-title">选择初始人物</h2>
-        <p>北门已经紧闭，护城河也重新涨起。三人守在门外的却月闸上，妖潮正试图夺回水门。选一个，守到天明。</p>
+        <p>天幕已经重新合拢，三人却留在城外的却月烽台上。魔潮正扑向最后一座阵眼。选一个，守到天明。</p>
       </header>
       <div className="hero-roster">
         {heroes.map((hero) => {

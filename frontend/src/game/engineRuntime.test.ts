@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ELITE_AFFIX_POOL, isCreatureVisualForm, isDemonVisualForm, WangRongGame } from './engineRuntime'
+import { ELITE_AFFIX_POOL, enemySpriteFrameIndex, enemyVisualCategory, isCreatureVisualForm, isDemonVisualForm, WangRongGame } from './engineRuntime'
 import { gameConfigFixture, heroFixture } from '../test/gameConfigFixture'
 import type { GameConfig, MonsterDef, SkillDef } from './runtimeConfig'
 
@@ -19,7 +19,7 @@ const config: GameConfig = {
   ],
   stages: [{ id: 1, name: '测试关', minionIds: [], bossIds: [], minionCount: 0, spawnEvery: 30, hpScale: 1, speedScale: 1, final: true }],
   attackModes: Array.from({ length: 10 }, (_, id) => ({ id, name: `形态${id}`, description: '', mechanic: '', color: 'rgb(120, 226, 244)', accent: 'rgb(240, 250, 255)', soundCue: id === 8 ? 'laser_fire' : 'wave_fire', visualProfile: {} })),
-  ultimateForms: Array.from({ length: 8 }, (_, id) => ({ id, name: `剑阵${id}`, shortName: `阵${id}`, description: '', color: 'rgb(230,180,90)', accent: 'rgb(250,230,170)' })),
+  ultimateForms: Array.from({ length: 10 }, (_, id) => ({ id, name: `大招${id}`, shortName: `式${id}`, description: '', color: 'rgb(230,180,90)', accent: 'rgb(250,230,170)' })),
   partners: [
     ...gameConfigFixture.partners,
     { ...gameConfigFixture.partners[0], id: 'moon_archer', name: '苏月弦', role: '射手', attackStyle: 'pierce' },
@@ -74,9 +74,9 @@ describe('data-driven attack forms', () => {
     game.levelUp()
     expect(game.snapshot().nextXp).toBeGreaterThan(firstRequirement)
     expect(game.snapshot().choices.map((choice: { track: string }) => choice.track)).toEqual(['projectile', 'ultimate', 'wingman'])
-    expect(game.snapshot().choices[0].desc).toContain('强化当前形态')
-    expect(game.snapshot().choices[0].desc).toContain('Lv.2')
-    expect(game.snapshot().choices[1].desc).toContain('强化当前大招')
+    expect(game.snapshot().choices[0].desc).toContain('锁定子弹路线')
+    expect(game.snapshot().choices[0].desc).toContain('不可更换')
+    expect(game.snapshot().choices[1].desc).toContain('锁定大招路线')
   })
 
   it('hides spirit-pet stat upgrades until the first pet has been recruited', () => {
@@ -89,26 +89,37 @@ describe('data-driven attack forms', () => {
     expect(game.rollChoices().map((skill: { id: string }) => skill.id).sort()).toEqual(['wing-damage', 'wing-rate', 'wing-recruit'])
   })
 
-  it('upgrades equipped projectile and ultimate forms before offering a switch', () => {
+  it('locks projectile and ultimate routes after the first selection and only offers upgrades for that route', () => {
     const projectileGame = createGame() as any
     projectileGame.level = 2
     projectileGame.levelUp()
     const projectile = projectileGame.choices[0]
-    expect(projectile.effects).toContainEqual({ key: 'attackForm', value: 0 })
+    const selectedAttackForm = projectile.effects.find((effect: { key: string }) => effect.key === 'attackForm').value
+    expect(selectedAttackForm).not.toBe(0)
     projectileGame.selectSkill(projectile.id)
-    expect(projectileGame.snapshot()).toMatchObject({ attackFormLevel: 2 })
+    expect(projectileGame.snapshot()).toMatchObject({ attackFormName: `形态${selectedAttackForm}`, attackFormLevel: 1 })
+    projectileGame.level = 5
+    projectileGame.levelUp()
+    expect(projectileGame.choices[0].effects).toContainEqual({ key: 'attackForm', value: selectedAttackForm })
+    expect(projectileGame.choiceView(projectileGame.choices[0]).desc).toContain('子弹路线已锁定')
+    projectileGame.selectSkill(projectileGame.choices[0].id)
+    expect(projectileGame.snapshot()).toMatchObject({ attackFormName: `形态${selectedAttackForm}`, attackFormLevel: 2 })
+    projectileGame.applyEffect('attackForm', selectedAttackForm === 1 ? 3 : 1)
+    expect(projectileGame.snapshot().attackFormName).toBe(`形态${selectedAttackForm}`)
 
     const ultimateGame = createGame() as any
     ultimateGame.level = 2
     ultimateGame.levelUp()
     const ultimate = ultimateGame.choices[1]
-    expect(ultimate.effects).toContainEqual({ key: 'ultForm', value: 0 })
+    const selectedUltimateForm = ultimate.effects.find((effect: { key: string }) => effect.key === 'ultForm').value
+    expect(selectedUltimateForm).not.toBe(0)
     ultimateGame.selectSkill(ultimate.id)
-    expect(ultimateGame.snapshot()).toMatchObject({ ultimateFormLevel: 2 })
-
-    projectileGame.level = 5
-    projectileGame.levelUp()
-    expect(projectileGame.choices[0].effects).not.toContainEqual({ key: 'attackForm', value: 0 })
+    expect(ultimateGame.snapshot()).toMatchObject({ ultimateFormName: `式${selectedUltimateForm}`, ultimateFormLevel: 1 })
+    ultimateGame.level = 5
+    ultimateGame.levelUp()
+    expect(ultimateGame.choices[1].effects).toContainEqual({ key: 'ultForm', value: selectedUltimateForm })
+    ultimateGame.applyEffect('ultForm', selectedUltimateForm === 4 ? 6 : 4)
+    expect(ultimateGame.snapshot().ultimateFormName).toBe(`式${selectedUltimateForm}`)
   })
 
   it('keeps form-changing cards out of ordinary level-up choices', () => {
@@ -133,27 +144,14 @@ describe('data-driven attack forms', () => {
     expect(game.snapshot()).toMatchObject({ attackFormName: '形态3', attackFormLevel: 2 })
   })
 
-  it('inherits projectile and ultimate route levels when switching forms', () => {
+  it('shows exact percentages for continuous upgrades while keeping discrete counts', () => {
     const game = createGame() as any
-    game.applyEffect('attackForm', 0)
-    game.applyEffect('attackForm', 0)
-    expect(game.snapshot().attackFormLevel).toBe(3)
-    expect(game.choiceView(config.skills.find((skill) => skill.id === 'arrow-homing')!).desc).toContain('自动继承 Lv.3')
-    game.applyEffect('attackForm', 1)
-    expect(game.snapshot()).toMatchObject({ attackFormName: '形态1', attackFormLevel: 3 })
-    game.applyEffect('attackForm', 1)
-    game.applyEffect('attackForm', 0)
-    expect(game.snapshot()).toMatchObject({ attackFormName: '形态0', attackFormLevel: 4 })
-
-    game.applyEffect('ultForm', 0)
-    game.applyEffect('ultForm', 0)
-    expect(game.snapshot().ultimateFormLevel).toBe(3)
-    expect(game.choiceView(config.skills.find((skill) => skill.id === 'ult-frost')!).desc).toContain('自动继承 Lv.3')
-    game.applyEffect('ultForm', 4)
-    expect(game.snapshot()).toMatchObject({ ultimateFormName: '阵4', ultimateFormLevel: 3 })
-    game.applyEffect('ultForm', 4)
-    game.applyEffect('ultForm', 0)
-    expect(game.snapshot()).toMatchObject({ ultimateFormName: '阵0', ultimateFormLevel: 4 })
+    game.stats.boltDamage = 5
+    const continuous: SkillDef = { id: 'damage', track: 'tempo', name: '增伤', desc: '攻击力 +1', effects: [{ key: 'boltDamage', value: 1 }] }
+    const discrete: SkillDef = { id: 'pierce', track: 'projectile', name: '穿透', desc: '', effects: [{ key: 'boltPierce', value: 1 }] }
+    expect(game.choiceView(continuous).desc).toBe('攻击伤害 +20%')
+    expect(game.choiceView(continuous).desc).not.toContain('+1')
+    expect(game.choiceView(discrete).desc).toContain('穿透次数 +1')
   })
 
   it('keeps one shared spirit level when another pet joins the formation', () => {
@@ -179,14 +177,18 @@ describe('data-driven attack forms', () => {
     const game = createGame() as any
     const giant = game.ultimateProfile(2, 1)
     const frost = game.ultimateProfile(4, 1)
-    const thunder = game.ultimateProfile(5, 1)
-    const burst = game.ultimateProfile(6, 1)
-    expect(giant.pierce).toBeGreaterThan(0)
-    expect(giant.size).toBeGreaterThan(1.5)
+    const thunder = game.ultimateProfile(3, 1)
+    const phoenix = game.ultimateProfile(5, 1)
+    const voidForm = game.ultimateProfile(6, 1)
+    const profiles = Array.from({ length: 10 }, (_, form) => game.ultimateProfile(form, 1))
+    expect(new Set(profiles.map((profile) => profile.visual)).size).toBe(10)
+    expect(giant.pierce).toBeGreaterThan(20)
+    expect(giant.homing).toBe(false)
     expect(frost.freeze).toBeGreaterThan(0)
     expect(thunder.chain).toBeGreaterThan(0)
-    expect(burst.splash).toBeGreaterThan(0)
-    expect(game.ultimateProfile(6, 3).splash).toBeGreaterThan(burst.splash)
+    expect(phoenix.burn).toBeGreaterThan(0)
+    expect(voidForm.splash).toBeGreaterThan(0)
+    expect(game.ultimateProfile(6, 3).splash).toBeGreaterThan(voidForm.splash)
     expect(game.ultimateProfile(1, 3).count).toBeGreaterThan(game.ultimateProfile(1, 1).count)
   })
 
@@ -398,6 +400,13 @@ describe('data-driven attack forms', () => {
     expect(isDemonVisualForm('armored_guard')).toBe(false)
   })
 
+  it('never falls back to a human silhouette for a minion, including unknown data-driven forms', () => {
+    expect(enemyVisualCategory('gnoll_guard', 'minion')).toBe('demon')
+    expect(enemyVisualCategory('armored_guard', 'minion')).toBe('demon')
+    expect(enemyVisualCategory('new_future_form', 'minion')).toBe('demon')
+    expect(enemyVisualCategory('crimson_warlord', 'boss')).toBe('humanoid')
+  })
+
   it('turns the stationary fourth boss into a dense fan and periodic radial barrage', () => {
     const game = createGame() as any
     const boss = game.makeEnemy(monster({
@@ -433,6 +442,15 @@ describe('data-driven attack forms', () => {
     expect(game.makeEnemy(monster({ id: 'shadow_runner' }), undefined, []).behavior).toBe('teleport')
     expect(game.makeEnemy(monster({ id: 'venom_crawler' }), undefined, []).behavior).toBe('erratic')
     expect(game.makeEnemy(monster({ id: 'storm_scout' }), undefined, []).behavior).toBe('ranged')
+  })
+
+  it('maps the generated monster atlas to distinct battlefield silhouettes', () => {
+    expect(enemySpriteFrameIndex('iron_guard', 'armored_guard', 'minion')).toBe(1)
+    expect(enemySpriteFrameIndex('storm_scout', 'sun_archer', 'minion')).toBe(2)
+    expect(enemySpriteFrameIndex('moon_assassin', 'moonshade_demon', 'minion')).toBe(3)
+    expect(enemySpriteFrameIndex('crystal_spider', 'crystal_spider', 'minion')).toBe(4)
+    expect(enemySpriteFrameIndex('crimson_overlord', 'moon_beast', 'boss')).toBe(5)
+    expect(enemySpriteFrameIndex('gnoll_raider', 'unknown_demon', 'minion')).toBe(0)
   })
 
   it('lets hostile and hero projectiles cancel each other', () => {
@@ -504,10 +522,25 @@ describe('data-driven attack forms', () => {
       fillStyle: '', strokeStyle: '', lineWidth: 1,
     }
     game.ctx = ctx
+    game.battlefieldImage = null
     game.drawArena()
     game.drawArena()
     expect(ctx.createLinearGradient).not.toHaveBeenCalled()
     expect(ctx.stroke).toHaveBeenCalledTimes(2)
+  })
+
+  it('renders the generated rain-soaked battlefield when its image is ready', () => {
+    const game = createGame() as any
+    const background = { complete: true, naturalWidth: 1672 }
+    const ctx = {
+      drawImage: vi.fn(), fillRect: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(),
+      fillStyle: '', strokeStyle: '', lineWidth: 1,
+    }
+    game.ctx = ctx
+    game.battlefieldImage = background
+    game.drawArena()
+    expect(ctx.drawImage).toHaveBeenCalledWith(background, 0, 0, 1280, 720)
+    expect(ctx.stroke).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the staged sword formation within its simulation budget without losing damage', () => {
