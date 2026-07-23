@@ -17,7 +17,7 @@ describe('App without the score ledger', () => {
 
     expect(await screen.findByRole('button', { name: '展开战卷' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '月下城关前并肩而立的女将、机关师与剑客' })).toBeInTheDocument()
-    expect(screen.getByText('十七城尽熄，月门将裂。三个人守在天下最后一道关上。')).toBeInTheDocument()
+    expect(screen.getByText('十七城尽熄，月门将裂。还有三盏命火，立在风雪最深处。')).toBeInTheDocument()
     expect(screen.queryByText(/换弹道|结同伴/)).not.toBeInTheDocument()
     expect(screen.queryByText('瞄准攻击')).not.toBeInTheDocument()
     expect(screen.queryByText('释放大招')).not.toBeInTheDocument()
@@ -30,15 +30,17 @@ describe('App without the score ledger', () => {
     fireEvent.click(await screen.findByRole('button', { name: '展开战卷' }))
 
     expect(screen.getByRole('heading', { name: '朔月围城' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: '残月下的却月孤城被无边妖潮与烽火包围' })).toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: '城下的青铜月门崩裂，银色灾光从封印中涌出' })).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '骨鸦在残月前聚成哭泣的人脸，妖潮正涌向最后的山城' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '守门老人以血按住青铜月门，烧红的符钉从封印中崩出' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '翻开下一格' }))
-    expect(screen.getByRole('group', { name: '城下的青铜月门崩裂，银色灾光从封印中涌出' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '守门老人以血按住青铜月门，烧红的符钉从封印中崩出' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '翻开下一格' }))
     fireEvent.click(screen.getByRole('button', { name: '翻开下一格' }))
 
-    expect(screen.getByText('把长夜杀到天明')).toBeInTheDocument()
+    expect(screen.getByText('今夜，月从人间升起')).toBeInTheDocument()
+    const panelImages = screen.getAllByTestId('comic-panel-art') as HTMLImageElement[]
+    expect(new Set(panelImages.map((image) => image.src)).size).toBe(4)
     fireEvent.click(screen.getByRole('button', { name: '择将赴关' }))
     expect(screen.getByRole('button', { name: '选择王荣荣' })).toBeInTheDocument()
   })
@@ -55,7 +57,9 @@ describe('App without the score ledger', () => {
     expect(screen.getByRole('img', { name: '沈曜的3D人物形象' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '裴凌霄的3D人物形象' })).toBeInTheDocument()
     expect(screen.getByText('裂空剑罡')).toBeInTheDocument()
-    expect(screen.getByText('剑罡缓行，锋芒宽阔，贯穿敌阵后消散，不会折返。')).toBeInTheDocument()
+    expect(screen.getByText('她守的不是城，是城中最后一盏未熄的灯。月刃横过，光潮会替她把千军分开。')).toBeInTheDocument()
+    expect(screen.getByText('他把余生铸进炮膛，只求让黎明比妖潮先抵达城头。曜光落处，黑暗会被钉成一线。')).toBeInTheDocument()
+    expect(screen.getByText('他的剑很慢，出鞘前也没有第二声。锋芒走完时，路上的敌人才知道那一剑有多宽。')).toBeInTheDocument()
     expect(screen.getByText('50%')).toBeInTheDocument()
     expect(screen.getByText('104%')).toBeInTheDocument()
     expect(screen.getByText('37%')).toBeInTheDocument()

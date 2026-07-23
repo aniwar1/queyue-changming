@@ -4,7 +4,10 @@ import homeHeroesArt from './assets/home-heroes-3d-v1.webp'
 import heroPeiLingxiaoArt from './assets/hero-peilingxiao-3d-v2.webp'
 import heroShenYaoArt from './assets/hero-shenyao-3d-v2.webp'
 import heroWangRongrongArt from './assets/hero-wangrongrong-3d-v2.webp'
-import prologueComicArt from './assets/prologue-queyue-comic-v1.png'
+import prologueLastBeaconsArt from './assets/prologue-queyue-01-last-beacons-v2.webp'
+import prologueBrokenSealArt from './assets/prologue-queyue-02-broken-seal-v2.webp'
+import prologueThreeDefendersArt from './assets/prologue-queyue-03-three-defenders-v2.webp'
+import prologueMoonriseArt from './assets/prologue-queyue-04-moonrise-v2.webp'
 import GameCanvas from './components/GameCanvasAdvanced'
 import { GameAudio } from './game/audio'
 import { fetchGameConfig, type GameConfig, type HeroDef } from './game/runtimeConfig'
@@ -14,31 +17,35 @@ type Screen = 'menu' | 'prologue' | 'heroes' | 'play'
 const PROLOGUE_PANELS = [
   {
     marker: '壹',
-    kicker: '十七城熄',
-    title: '天下只剩这一城',
-    copy: '天穹像一面被箭簇射裂的鼓。朔风越过十七座已熄的城，把亡者的灯火吹到却月关下。关外不是军阵，是一片会呼吸的黑海；每一次起伏，人间便少一个名字。',
-    visualAlt: '残月下的却月孤城被无边妖潮与烽火包围',
+    kicker: '第三更',
+    title: '夜先学会了哭',
+    copy: '第三更，城外忽然传来孩子的哭声。守卒探头，才看见那是成千上万只食骨鸦在学人说话。第一声战鼓落下，群山像被巨物从地底顶起；关外黑潮向前挪了一步，十里烽燧同时熄灭。',
+    visualAlt: '骨鸦在残月前聚成哭泣的人脸，妖潮正涌向最后的山城',
+    image: prologueLastBeaconsArt,
   },
   {
     marker: '贰',
-    kicker: '月门裂',
-    title: '门闩朝外，符钉向内',
-    copy: '世人都说月门护城。只有守门人才知道，它封住的从来不是关外的敌军，而是三百年前坠入人间的那轮月。今夜，第一枚符钉烧成了灰。城墙没有响，众人的影子却同时跪了下去。',
-    visualAlt: '城下的青铜月门崩裂，银色灾光从封印中涌出',
+    kicker: '符钉落',
+    title: '门里关着一轮死月',
+    copy: '守门老人把断掌按回阵眼，仍慢了一瞬。第一枚符钉从青铜中崩出，像一颗烧红的牙；银光沿地砖爬过，照得每个人都有两道影子。世人以为月门用来拒敌，直到此刻才看清：门闩朝外，符钉向内。',
+    visualAlt: '守门老人以血按住青铜月门，烧红的符钉从封印中崩出',
+    image: prologueBrokenSealArt,
   },
   {
     marker: '叁',
-    kicker: '三人立',
-    title: '无人说守得住',
-    copy: '王荣荣把父亲的残旗缠上长刃；沈曜为机关填入最后一枚心核，代价是它一旦熄灭，他的双眼也将永暗；裴凌霄拔剑只出半寸，剑鸣便压住了全城哭声。他们只说：天亮以前，谁也别从这里过去。',
-    visualAlt: '女将、机关师与剑客迎着暴雨和燃烧的战旗立在城头',
+    kicker: '城砖飞',
+    title: '他们先向死处走了一步',
+    copy: '第一块城砖飞起时，王荣荣已经跃出垛口，月刃在雨中斩出半轮白昼。沈曜咬碎镜片，把最后一枚心核压进炮膛；裴凌霄只将剑推开一寸，城下三百盏鬼火同时熄灭。没人问守不守得住。王荣荣只说：让他们再走一步，算我输。',
+    visualAlt: '王荣荣跃过城垛挥出月刃，沈曜装填心核，裴凌霄一寸出剑',
+    image: prologueThreeDefendersArt,
   },
   {
     marker: '肆',
-    kicker: '却月明',
-    title: '把长夜杀到天明',
-    copy: '子时三刻，外城陷落。月门在他们身后睁开，银白洪流照见万万张饥饿的脸。所有退路都成了身后的光。后来史官写：此役无援军，无神明，只有三个人，替一座将死的城，把长夜杀到了天明。',
-    visualAlt: '却月大阵照亮战场，三位守将迎向压城而来的妖潮',
+    kicker: '子时三刻',
+    title: '今夜，月从人间升起',
+    copy: '妖潮攀上城头时，月门忽然在三人身后睁眼，银白洪流把他们的影子拉得比城墙更长。后来史官写：此役无援军，无神明。只有三个人，替一座将死的城，把长夜一寸一寸，杀到了天明。',
+    visualAlt: '月门化作银色巨眼，三位守将迎着漫天剑阵杀入妖潮',
+    image: prologueMoonriseArt,
   },
 ] as const
 
@@ -46,6 +53,21 @@ const HERO_ART: Record<HeroDef['attackKind'], string> = {
   wave: heroWangRongrongArt,
   laser: heroShenYaoArt,
   sword: heroPeiLingxiaoArt,
+}
+
+const HERO_NARRATIVE: Record<HeroDef['attackKind'], { title: string; description: string }> = {
+  wave: {
+    title: '却月执灯人',
+    description: '她守的不是城，是城中最后一盏未熄的灯。月刃横过，光潮会替她把千军分开。',
+  },
+  laser: {
+    title: '曜塔燃心者',
+    description: '他把余生铸进炮膛，只求让黎明比妖潮先抵达城头。曜光落处，黑暗会被钉成一线。',
+  },
+  sword: {
+    title: '凌云听雪客',
+    description: '他的剑很慢，出鞘前也没有第二声。锋芒走完时，路上的敌人才知道那一剑有多宽。',
+  },
 }
 
 export default function App() {
@@ -99,7 +121,7 @@ export default function App() {
             <h1 className="wordmark">王荣荣耀</h1>
           </div>
         </div>
-        <p className="tagline">三将各秉一器，十式随战而生。</p>
+        <p className="tagline">一城将熄，三道命数在月下相逢。</p>
         {screen !== 'menu' && (
           <div className="masthead-actions">
             {audioRef.current && (
@@ -143,7 +165,7 @@ function MissionBrief({ ready, error, onRetry, onPlay }: { ready: boolean; error
         <p className="mission-kicker">卷一 · 却月</p>
         <h2 id="mission-title">却月长明</h2>
         <p className="mission-lead">
-          十七城尽熄，月门将裂。三个人守在天下最后一道关上。
+          十七城尽熄，月门将裂。还有三盏命火，立在风雪最深处。
         </p>
         <div className="launch-row">
           {error ? (
@@ -174,7 +196,7 @@ function OpeningComic({ onComplete, onExit }: { onComplete: () => void; onExit: 
         <div>
           <p className="mission-kicker">序章 · 景曜三十一年</p>
           <h2 id="prologue-title">朔月围城</h2>
-          <p>十七城尽熄，天下的夜在却月关前停了下来。</p>
+          <p>第一声哭从城外传来时，所有人都知道，长夜已经到了门前。</p>
         </div>
         <div className="prologue-actions">
           <button type="button" className="prologue-skip" aria-label="封卷返回首页" onClick={onExit}>
@@ -200,8 +222,19 @@ function OpeningComic({ onComplete, onExit }: { onComplete: () => void; onExit: 
               aria-current={isCurrent ? 'step' : undefined}
               role="group"
               aria-label={panel.visualAlt}
-              style={{ backgroundImage: `url(${prologueComicArt})` }}
             >
+              {index <= revealed && (
+                <img
+                  className="comic-panel-art"
+                  src={panel.image}
+                  alt=""
+                  aria-hidden="true"
+                  data-testid="comic-panel-art"
+                  decoding="async"
+                  loading={index === 0 ? 'eager' : 'lazy'}
+                  draggable={false}
+                />
+              )}
               <div className="comic-caption">
                 <span className="comic-marker">{panel.marker}</span>
                 <div>
@@ -238,12 +271,12 @@ function HeroSelect({ heroes, onSelect, onReplay }: { heroes: HeroDef[]; onSelec
           <button type="button" className="story-replay" onClick={onReplay}><BookOpen size={14} aria-hidden="true" />重读序章</button>
         </div>
         <h2 id="hero-select-title">选择初始人物</h2>
-        <p>人物的伤害、攻速、暴击率和初始攻击形态都不同，进入战场后仍可通过升级切换其他形态。</p>
+        <p>此夜没有天命之人。只有三条不肯后退的命，等你替其中一条走到天明。入阵之后，兵刃仍会随战意蜕变。</p>
       </header>
       <div className="hero-roster">
         {heroes.map((hero) => {
           const attackName = hero.attackKind === 'sword' ? '裂空剑罡' : hero.attackName
-          const description = hero.attackKind === 'sword' ? '剑罡缓行，锋芒宽阔，贯穿敌阵后消散，不会折返。' : hero.description
+          const narrative = HERO_NARRATIVE[hero.attackKind]
           return <article className={`hero-entry hero-${hero.attackKind}`} key={hero.id}>
             <div className={`hero-portrait silhouette-${hero.visualProfile.silhouette}`}>
               <img className="hero-art" src={HERO_ART[hero.attackKind]} alt={`${hero.name}的3D人物形象`} decoding="async" draggable={false} />
@@ -251,10 +284,10 @@ function HeroSelect({ heroes, onSelect, onReplay }: { heroes: HeroDef[]; onSelec
               <span className="portrait-effect">{hero.attackKind === 'laser' ? <Zap size={36} /> : hero.attackKind === 'sword' ? <Swords size={36} /> : <Sparkles size={36} />}</span>
             </div>
             <div className="hero-copy">
-              <span className="hero-title">{hero.title}</span>
+              <span className="hero-title">{narrative.title}</span>
               <h3>{hero.name}</h3>
               <strong>{attackName}</strong>
-              <p>{description}</p>
+              <p>{narrative.description}</p>
               <dl>
                 <div><dt>攻击伤害</dt><dd>{hero.baseStats.boltDamage}</dd></div>
                 <div><dt>攻击速度</dt><dd>{Math.round(50 / hero.baseStats.fireCdMul)}%</dd></div>

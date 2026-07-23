@@ -484,17 +484,25 @@ canvas:focus-visible {
   overflow: hidden;
   border: 1px solid oklch(0.32 0.034 76 / .48);
   background-color: oklch(0.12 0.018 var(--h));
-  background-repeat: no-repeat;
-  background-size: 200% 200%;
   opacity: .09;
   transform: scale(.988);
   transition: opacity 520ms var(--ease), transform 520ms var(--ease), border-color 520ms var(--ease);
 }
 
-.comic-panel-1 { background-position: 0 0; }
-.comic-panel-2 { background-position: 100% 0; }
-.comic-panel-3 { background-position: 0 100%; }
-.comic-panel-4 { background-position: 100% 100%; }
+.comic-panel-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: center;
+}
+
+.comic-panel-1 .comic-panel-art { object-position: center 42%; }
+.comic-panel-2 .comic-panel-art { object-position: center 48%; }
+.comic-panel-3 .comic-panel-art { object-position: center 40%; }
+.comic-panel-4 .comic-panel-art { object-position: center 44%; }
 
 .comic-panel::after {
   content: "";
@@ -857,12 +865,31 @@ canvas:focus-visible {
   }
 
   .comic-panel {
-    min-height: min(118vw, 470px);
+    min-height: 0;
+  }
+
+  .comic-panel .comic-panel-art {
+    position: relative;
+    inset: auto;
+    height: auto;
+    aspect-ratio: 1672 / 941;
+    object-fit: cover;
+    object-position: center top;
+  }
+
+  .comic-panel::after {
+    display: none;
   }
 
   .comic-caption {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    left: auto;
     grid-template-columns: 30px minmax(0, 1fr);
     gap: 10px;
+    padding: 16px 18px 20px;
+    background: oklch(0.075 0.012 var(--h));
   }
 
   .comic-marker {
