@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assertCompleteGameConfig, runtimeMonsterFromRow } from '../../src/services/game-config.service.js'
+import { assertCompleteGameConfig, runtimeMonsterFromRow, runtimeStageFromRow } from '../../src/services/game-config.service.js'
 
 describe('game config completeness', () => {
   it('rejects a catalog that loses one of the three starting heroes', () => {
@@ -28,6 +28,31 @@ describe('game config completeness', () => {
       visualForm: 'venom_archdemon', projectileCount: 3, stationaryProjectileCount: 9,
       rageProjectileCount: 13, rangedAnchorX: 640, shootCadence: 36,
       rageShootCadence: 24, radialBurstEvery: 3,
+    })
+  })
+
+  it('maps the incoming-damage scale from stage metadata', () => {
+    expect(runtimeStageFromRow({
+      stage_id: 2,
+      stage_name: '霜火河道',
+      spawn_base: 34,
+      meta: {
+        minion_ids: ['frostling'],
+        boss_ids: ['frost_queen'],
+        spawn_every: 29,
+        hp_scale: 1.16,
+        speed_scale: 1,
+        damage_scale: .78,
+        final: false,
+      },
+    })).toMatchObject({
+      id: 2,
+      minionCount: 34,
+      spawnEvery: 29,
+      hpScale: 1.16,
+      speedScale: 1,
+      damageScale: .78,
+      final: false,
     })
   })
 })

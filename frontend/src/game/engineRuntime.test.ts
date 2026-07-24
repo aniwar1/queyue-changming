@@ -135,6 +135,47 @@ describe('data-driven attack forms', () => {
     })
   })
 
+  it('applies data-driven level growth to attacks, ultimates, and spirit pets', () => {
+    const growthHero = {
+      ...heroFixture,
+      baseStats: {
+        ...heroFixture.baseStats,
+        levelDamageGrowth: .04,
+        levelUltimateGrowth: .05,
+        levelPetGrowth: .03,
+      },
+    }
+    const game = createGame(config, growthHero) as any
+    game.addWingmen(1)
+    const levelOne = game.snapshot()
+
+    game.level = 6
+    const levelSix = game.snapshot()
+
+    expect(levelSix.projectileDamage / levelOne.projectileDamage).toBeCloseTo(1.2, 1)
+    expect(levelSix.ultimateDamage / levelOne.ultimateDamage).toBeCloseTo(1.25, 1)
+    expect(levelSix.petDamageMin / levelOne.petDamageMin).toBeCloseTo(1.15, 1)
+    expect(levelSix.attackPower).toBeCloseTo(levelOne.attackPower * 1.2, 1)
+  })
+
+  it('uses stage and hero balance metadata for incoming damage and between-stage repair', () => {
+    const balancedStage = { ...config.stages[0], damageScale: .75 }
+    const growthHero = {
+      ...heroFixture,
+      baseStats: { ...heroFixture.baseStats, stageClearRepair: .15 },
+    }
+    const game = createGame({ ...config, stages: [balancedStage] }, growthHero) as any
+    const enemy = game.makeEnemy(monster({ dmg: 20 }))
+    expect(enemy.dmg).toBe(15)
+
+    game.crystalMax = 100
+    game.crystalHp = 50
+    game.nextXp = 100_000
+    game.clearStage()
+
+    expect(game.crystalHp).toBe(65)
+  })
+
   it('labels the laser pierce value as its actual lightning-chain transfer count', () => {
     const engineer = gameConfigFixture.heroes.find((hero) => hero.attackKind === 'laser')!
     const game = createGame(config, engineer)

@@ -444,7 +444,7 @@ export class WangRongGame {
       petDamageMin: this.combatValue(petDamage.min), petDamageMax: this.combatValue(petDamage.max), petLevel: this.spiritLevel,
       ultimateType: ultimateFormName, ultimateDamage: this.combatValue(this.ultimateTotalDamage(ultimateProfile, this.enemies.filter((enemy) => enemy.hp > 0).length)),
       ultimateLevel,
-      attackPower: this.combatValue(this.stats.boltDamage),
+      attackPower: this.combatValue(this.stats.boltDamage * this.levelDamageMultiplier()),
       attacksPerSecond: Math.round(6000 / this.fireCd()) / 100,
       pierceCount: this.effectivePierceCount(), pierceKind: this.stats.attackForm === 8 ? '传导' : '穿透',
       critChancePercent: this.combatValue(this.stats.critChance * 100),
@@ -486,7 +486,8 @@ export class WangRongGame {
       ultDamage: 18, ultRadius: 215, ultCdMul: 1, ultKnockback: 34, ultFreeze: 0, ultExecute: 0,
       wingmanDamage: 3, wingmanCdMul: 1, wingmanRange: 520, wingmanPierce: 0, wingmanSplash: 0,
       slowChance: 0, slowPower: 0.25, stunChance: 0, knockback: 0, damageReduction: 0, repairOnKill: 0,
-      xpGain: 1, scoreGain: 1, choiceLuck: 0, nextXpMul: 1, bossDamage: 1, bossArmorBreak: 0, execute: 0 }
+      xpGain: 1, scoreGain: 1, choiceLuck: 0, nextXpMul: 1, bossDamage: 1, bossArmorBreak: 0, execute: 0,
+      levelDamageGrowth: 0, levelUltimateGrowth: 0, levelPetGrowth: 0, stageClearRepair: 0 }
   }
   private resetStats(): void {
     this.stats = this.makeStats()
@@ -592,10 +593,11 @@ export class WangRongGame {
   private makeEnemy(template: MonsterDef, fixedY?: number, forcedAffixes?: EliteAffixId[]): Enemy {
     const scale = template.kind === 'boss' ? this.stage.hpScale * (this.stage.final ? 0.86 : 1) : this.stage.hpScale
     const hp = Math.ceil(template.hp * scale + this.stage.id * 2)
+    const stageDamageScale = Math.max(0, this.stage.damageScale ?? 1)
     const affixes = template.kind === 'boss' ? [] : forcedAffixes ?? this.rollEliteAffixes()
     const enemy: Enemy = { ...template, uid: ++this.enemyUid, x: WIDTH + (template.kind === 'boss' ? 80 : 42),
       y: fixedY ?? LANE_TOP + 32 + ((this.tick * 53 + this.enemies.length * 97) % (LANE_BOTTOM - LANE_TOP - 64)),
-      hp, maxHp: hp, speed: template.speed * this.stage.speedScale, hitFlash: 0, slow: 0, stun: 0, burn: 0,
+      hp, maxHp: hp, speed: template.speed * this.stage.speedScale, dmg: template.dmg * stageDamageScale, hitFlash: 0, slow: 0, stun: 0, burn: 0,
       behavior: this.baseBehavior(template), elite: affixes.length > 0, affixes, scaleMul: 1, resilience: template.kind === 'boss' ? .9 : 0,
       damageTakenMul: 1, shootCd: 42 + this.enemyUid % 38, teleportCd: 110 + this.enemyUid % 90, dashCd: 0,
       motionPhase: (this.enemyUid * 1.618) % (Math.PI * 2), projectileCount: Math.max(1, template.projectileCount ?? 1),
@@ -654,6 +656,8 @@ export class WangRongGame {
   }
   private clearStage(): void {
     this.score += Math.round(this.stage.id * 600 * this.stats.scoreGain); this.gainXp(64 + this.stage.id * 18)
+    const repair = this.crystalMax * Math.max(0, this.stats.stageClearRepair)
+    this.crystalHp = Math.min(this.crystalMax, this.crystalHp + repair)
     const next = this.stageIndex + 1
     if (next >= this.config.stages.length) { this.win(); return }
     this.stageIndex = next; this.stage = this.config.stages[next]; this.stagePhase = 'break'; this.stageTimer = 150; this.emit()
@@ -1040,16 +1044,20 @@ export class WangRongGame {
       const baseRadius = form === 0 ? 11 : form === 2 ? 24 : form === 6 ? 8 : form === 7 ? 5 : form === 9 ? 5 : 4.5
       const radius = baseRadius * this.stats.projectileScale
       const speed = (form === 2 ? 7.2 : form === 6 ? 9 : form === 0 ? 11 : 14) * this.stats.boltSpeedMul
-      this.spawnBolt(angle + offset, HERO.x, HERO.y, this.stats.boltDamage * damageMul, speed, radius,
+      this.spawnBolt(angle + offset, HERO.x, HERO.y, this.stats.boltDamage * this.levelDamageMultiplier() * damageMul, speed, radius,
         form === 0 ? 4 + Math.max(0, this.stats.boltPierce - 1) : this.stats.boltPierce,
         form === 5 ? 3 + this.stats.chain : this.stats.chain,
         form === 6 ? 92 + this.stats.splash : this.stats.splash, this.stats.knockback, 'skill', form, index)
     }
   }
   private combatValue(value: number): number { return Math.round(Math.max(0, value) * 10) / 10 }
+  private levelMultiplier(growth: number): number { return 1 + Math.max(0, this.level - 1) * Math.max(0, growth) }
+  private levelDamageMultiplier(): number { return this.levelMultiplier(this.stats.levelDamageGrowth) }
+  private levelUltimateMultiplier(): number { return this.levelMultiplier(this.stats.levelUltimateGrowth) }
+  private levelPetMultiplier(): number { return this.levelMultiplier(this.stats.levelPetGrowth) }
   private projectileDamage(): number {
     const formMultiplier = this.stats.attackForm === 3 ? .72 : this.stats.attackForm === 9 ? .68 : 1
-    return this.stats.boltDamage * formMultiplier
+    return this.stats.boltDamage * this.levelDamageMultiplier() * formMultiplier
   }
   private effectivePierceCount(): number {
     const basePierce = Math.max(0, Math.floor(this.stats.boltPierce))
@@ -1057,11 +1065,11 @@ export class WangRongGame {
   }
   private spiritDamageRange(): { min: number; max: number } {
     if (!this.wingmen.length) return { min: 0, max: 0 }
-    const values = this.wingmen.map((wing) => this.stats.wingmanDamage * wing.partner.damageMul)
+    const values = this.wingmen.map((wing) => this.stats.wingmanDamage * this.levelPetMultiplier() * wing.partner.damageMul)
     return { min: Math.min(...values), max: Math.max(...values) }
   }
   private ultimateStrikeDamage(profile: UltimateProfile, targetCount: number): number {
-    return Math.max(3, this.stats.ultDamage * (targetCount <= 2 ? .32 : .24) * profile.damageMul)
+    return Math.max(3, this.stats.ultDamage * this.levelUltimateMultiplier() * (targetCount <= 2 ? .32 : .24) * profile.damageMul)
   }
   private ultimateTotalDamage(profile: UltimateProfile, targetCount: number): number {
     return this.ultimateStrikeDamage(profile, targetCount) * profile.count
@@ -1073,10 +1081,11 @@ export class WangRongGame {
     const collision = this.firstLaserCollision(maxEnd, width)
     const target = collision.target
     if (target) {
-      this.damageEnemy(target, this.stats.boltDamage, color)
+      const damage = this.stats.boltDamage * this.levelDamageMultiplier()
+      this.damageEnemy(target, damage, color)
       const transfers = Math.max(0, Math.floor(this.stats.boltPierce))
       if (transfers > 0) {
-        this.chainFrom(target, transfers, this.stats.boltDamage * .78, color)
+        this.chainFrom(target, transfers, damage * .78, color)
         this.audio?.play('chain_lightning')
       }
     }
@@ -1122,7 +1131,7 @@ export class WangRongGame {
         const dx = this.aimX - enemy.x; const dy = this.aimY - enemy.y; const distance = Math.hypot(dx, dy) || 1
         const pull = Math.min(150, 62 + level * 12) * (1 - enemy.resilience)
         enemy.x += dx / distance * pull; enemy.y += dy / distance * pull
-        this.damageEnemy(enemy, this.stats.ultDamage * (1.3 + level * .12), color, false)
+        this.damageEnemy(enemy, this.stats.ultDamage * this.levelUltimateMultiplier() * (1.3 + level * .12), color, false)
       }
       this.pushRing({ x: this.aimX, y: this.aimY, r: 0, max: radius, life: 0, color })
     }
@@ -1366,13 +1375,13 @@ export class WangRongGame {
     const speed = Math.hypot(bolt.vx, bolt.vy); const angle = Math.atan2(target.y - bolt.y, target.x - bolt.x)
     bolt.vx = bolt.vx * (1 - amount) + Math.cos(angle) * speed * amount; bolt.vy = bolt.vy * (1 - amount) + Math.sin(angle) * speed * amount
   }
-  private autoAttack(): void { const target = this.findTarget(HERO.x, HERO.y, this.stats.autoRange); if (target) this.spawnBolt(Math.atan2(target.y - HERO.y, target.x - HERO.x), HERO.x, HERO.y, this.stats.autoDamage, 11, 3.5, 0, 0, 0, 0, 'auto') }
+  private autoAttack(): void { const target = this.findTarget(HERO.x, HERO.y, this.stats.autoRange); if (target) this.spawnBolt(Math.atan2(target.y - HERO.y, target.x - HERO.x), HERO.x, HERO.y, this.stats.autoDamage * this.levelDamageMultiplier(), 11, 3.5, 0, 0, 0, 0, 'auto') }
   private updateWingmen(): void {
     this.wingmen.forEach((wing, index) => {
       if (wing.cd > 0) wing.cd--; const p = this.wingPos(wing, index)
       const target = this.findTarget(p.x, p.y, this.stats.wingmanRange)
       if (target && wing.cd <= 0) {
-        const damage = this.stats.wingmanDamage * wing.partner.damageMul
+        const damage = this.stats.wingmanDamage * this.levelPetMultiplier() * wing.partner.damageMul
         this.spawnBolt(Math.atan2(target.y - p.y, target.x - p.x), p.x, p.y, damage, 12, 3.5, this.stats.wingmanPierce, wing.partner.attackStyle === 'chain' ? 1 : 0, this.stats.wingmanSplash, 0, 'wingman')
         wing.cd = Math.max(10, Math.round(42 * this.stats.wingmanCdMul / Math.max(.5, wing.partner.cadenceMul)))
       }

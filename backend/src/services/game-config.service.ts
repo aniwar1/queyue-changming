@@ -71,6 +71,22 @@ export function runtimeMonsterFromRow(row: Record<string, any>): RuntimeMonster 
   }
 }
 
+export function runtimeStageFromRow(row: Record<string, any>): RuntimeStage {
+  const meta = jsonObject(row.meta)
+  return {
+    id: Number(row.stage_id),
+    name: row.stage_name,
+    minionIds: Array.isArray(meta.minion_ids) ? meta.minion_ids.map(String) : [],
+    bossIds: Array.isArray(meta.boss_ids) ? meta.boss_ids.map(String) : [],
+    minionCount: Number(row.spawn_base),
+    spawnEvery: Number(meta.spawn_every ?? 30),
+    hpScale: Number(meta.hp_scale ?? 1),
+    speedScale: Number(meta.speed_scale ?? 1),
+    damageScale: Math.max(0, Number(meta.damage_scale ?? 1)),
+    final: meta.final === true,
+  }
+}
+
 export async function loadGameConfig(): Promise<GameConfig> {
   const database = requireDb()
   const [skillRows, monsterRows, stageRows, attackRows, ultimateRows, heroRows, partnerRows, audioRows] = await Promise.all([
@@ -92,20 +108,7 @@ export async function loadGameConfig(): Promise<GameConfig> {
     effects: effectsOf(row.meta),
   }))
   const monsters: RuntimeMonster[] = monsterRows.map(runtimeMonsterFromRow)
-  const stages: RuntimeStage[] = stageRows.map((row) => {
-    const meta = jsonObject(row.meta)
-    return {
-      id: Number(row.stage_id),
-      name: row.stage_name,
-      minionIds: Array.isArray(meta.minion_ids) ? meta.minion_ids.map(String) : [],
-      bossIds: Array.isArray(meta.boss_ids) ? meta.boss_ids.map(String) : [],
-      minionCount: Number(row.spawn_base),
-      spawnEvery: Number(meta.spawn_every ?? 30),
-      hpScale: Number(meta.hp_scale ?? 1),
-      speedScale: Number(meta.speed_scale ?? 1),
-      final: meta.final === true,
-    }
-  })
+  const stages: RuntimeStage[] = stageRows.map(runtimeStageFromRow)
   const attackModes: RuntimeAttackMode[] = attackRows.map((row) => {
     const meta = jsonObject(row.meta)
     return {

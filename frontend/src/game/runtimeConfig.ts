@@ -19,7 +19,10 @@ export interface MonsterDef {
   projectileSpeed?: number; projectileRadius?: number; rangedAnchorX?: number
   shootCadence?: number; rageShootCadence?: number; radialBurstEvery?: number
 }
-export interface StageDef { id: number; name: string; minionIds: string[]; bossIds: string[]; minionCount: number; spawnEvery: number; hpScale: number; speedScale: number; final: boolean }
+export interface StageDef {
+  id: number; name: string; minionIds: string[]; bossIds: string[]; minionCount: number; spawnEvery: number
+  hpScale: number; speedScale: number; damageScale?: number; final: boolean
+}
 export interface AttackMode { id: number; name: string; description: string; mechanic: string; color: string; accent: string; soundCue: string; visualProfile: Record<string, unknown> }
 export interface UltimateForm { id: number; name: string; shortName: string; description: string; color: string; accent: string }
 export interface HeroDef { id: string; name: string; title: string; attackKind: 'wave' | 'laser' | 'sword'; attackName: string; description: string; primaryColor: string; accentColor: string; baseStats: Record<string, number>; visualProfile: Record<string, any> }

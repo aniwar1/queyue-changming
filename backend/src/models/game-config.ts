@@ -45,6 +45,7 @@ export interface RuntimeStage {
   spawnEvery: number
   hpScale: number
   speedScale: number
+  damageScale: number
   final: boolean
 }
 
