@@ -980,18 +980,18 @@ export class WangRongGame {
       const known = this.attackFormLevels.get(attack.value) ?? 0
       const current = attack.value === this.stats.attackForm
       const level = current && this.attackRouteLocked ? Math.max(1, known) + 1 : 1
-      const action = this.attackRouteLocked ? `子弹路线已锁定，强化至 Lv.${level}` : `锁定子弹路线：${skill.name}`
+      const action = this.attackRouteLocked ? `招式精进至 Lv.${level}` : '引此式入阵'
       const details = current && this.attackRouteLocked ? [this.attackUpgradeText(attack.value, level)] : this.describeEffects(skill.effects, ['attackForm'])
-      return { id: skill.id, track: skill.track, name: skill.name, desc: `${action}；${details.length ? details.join('；') : '首次选择后不可更换'}` }
+      return { id: skill.id, track: skill.track, name: skill.name, desc: `${action}${details.length ? `；${details.join('；')}` : ''}` }
     }
     const ultimate = skill.effects.find((effect) => effect.key === 'ultForm')
     if (ultimate) {
       const known = this.ultimateFormLevels.get(ultimate.value) ?? 0
       const current = ultimate.value === this.stats.ultForm
       const level = current && this.ultimateRouteLocked ? Math.max(1, known) + 1 : 1
-      const action = this.ultimateRouteLocked ? `大招路线已锁定，强化至 Lv.${level}` : `锁定大招路线：${skill.name}`
+      const action = this.ultimateRouteLocked ? `神诀精进至 Lv.${level}` : '悟此诀入阵'
       const details = current && this.ultimateRouteLocked ? [this.ultimateUpgradeText(ultimate.value, level)] : this.describeEffects(skill.effects, ['ultForm'])
-      return { id: skill.id, track: skill.track, name: skill.name, desc: `${action}；${details.length ? details.join('；') : '首次选择后不可更换'}` }
+      return { id: skill.id, track: skill.track, name: skill.name, desc: `${action}${details.length ? `；${details.join('；')}` : ''}` }
     }
     if (skill.track === 'wingman') {
       const effects = new Set(skill.effects.map((effect) => effect.key))

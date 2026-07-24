@@ -83,7 +83,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
             <SpiritSigil count={spiritNames.length} />
             <span><small>{spiritNames.length ? `灵宠 Lv.${snap?.spiritLevel ?? 1}` : '灵宠'}</small><b>{spiritNames[0] ? `${spiritNames[0]}${spiritNames.length > 1 ? ` 等${spiritNames.length}灵` : ''}` : '契约未启'}</b></span>
           </div>
-          <span>距三轨专精 {snap?.nextMilestoneIn ?? 2} 级</span>
+          <span>距月华分流 {snap?.nextMilestoneIn ?? 2} 级</span>
         </div>
         <div className={`boss-state ${bossPresent ? 'is-present' : ''} ${snap?.bossRaging ? 'is-raging' : ''}`} aria-live="polite">
           <span className="boss-icon" aria-hidden="true">{snap?.bossRaging ? <Flame size={20} /> : <Crown size={20} />}</span>
@@ -210,9 +210,9 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
         {snap?.status === 'choosing' && (
           <div className="veil">
             <div className="panel skill-panel">
-              <p className="panel-kicker">{snap.level % 3 === 0 ? `第 ${snap.level} 级 · 三轨专精` : '等级提升'}</p>
-              <h2>{snap.level % 3 === 0 ? '三轨进阶' : '选择升级'}</h2>
-              <p className="sub">{snap.level % 3 === 0 ? '固定出现子弹、大招、灵宠三条路线；子弹与大招首次定型后永久锁定，后续只能沿所选路线强化。' : '选一个，立即生效。每 3 级会进入一次三轨专精。'}</p>
+              <p className="panel-kicker">{snap.level % 3 === 0 ? `第 ${snap.level} 级 · 月华分流` : '等级提升'}</p>
+              <h2>{snap.level % 3 === 0 ? '三脉同开' : '选择升级'}</h2>
+              <p className="sub">{snap.level % 3 === 0 ? '剑破长夜，神威荡魔，灵契随行，择一照却月。' : '择一式入阵，令月华更盛。'}</p>
               <div className="skill-options">
                 {snap.choices.map((choice) => (
                   <button key={choice.id} className={`skill-card skill-${choice.track}`} onClick={() => gameRef.current?.selectSkill(choice.id)}>
@@ -238,7 +238,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
         )}
       </div>
       <footer className="combat-hints" aria-label="操作提示">
-        <span><kbd>按住</kbd> 连续攻击</span><span><kbd>R / 空格</kbd> 释放大招</span><span><kbd>P / Esc</kbd> 暂停</span><span><kbd>每 3 级</kbd> 三轨专精</span>
+        <span><kbd>按住</kbd> 连续攻击</span><span><kbd>R / 空格</kbd> 释放大招</span><span><kbd>P / Esc</kbd> 暂停</span><span><kbd>每 3 级</kbd> 月华分流</span>
       </footer>
     </section>
   )

@@ -718,25 +718,31 @@ kbd {
   font-weight: 800;
 }
 
-.skill-panel {
-  width: min(980px, 96%);
+.panel.skill-panel {
+  width: min(1280px, calc(100vw - 48px));
+  padding-inline: clamp(24px, 3vw, 44px);
+}
+
+.panel.skill-panel .sub {
+  max-width: none;
+  white-space: nowrap;
 }
 
 .skill-options {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 18px;
+  gap: 14px;
+  margin-top: 20px;
 }
 
 .skill-card {
-  min-height: 148px;
+  min-height: 164px;
   display: grid;
   align-content: start;
-  gap: 9px;
+  gap: 11px;
   border: 1px solid var(--border);
   border-radius: 3px;
-  padding: 15px;
+  padding: 18px;
   color: var(--text);
   background: var(--surface-2);
   font: inherit;
@@ -760,8 +766,9 @@ kbd {
 
 .skill-card > span:last-child {
   color: var(--text-soft);
-  font-size: 12px;
-  line-height: 1.55;
+  font-size: 13px;
+  line-height: 1.65;
+  text-wrap: pretty;
 }
 
 .skill-card .track {
@@ -1041,6 +1048,14 @@ kbd {
 }
 
 @media (max-width: 1180px) {
+  .panel.skill-panel {
+    width: min(920px, calc(100vw - 40px));
+  }
+
+  .skill-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .combat-strip {
     grid-template-columns: minmax(94px, 0.7fr) minmax(110px, 0.8fr) repeat(2, minmax(150px, 1fr)) auto;
   }
@@ -1124,6 +1139,15 @@ kbd {
     grid-template-columns: minmax(0, 1fr);
     max-height: none;
     overflow: visible;
+  }
+
+  .panel.skill-panel {
+    width: calc(100vw - 28px);
+    padding-inline: 20px;
+  }
+
+  .panel.skill-panel .sub {
+    white-space: normal;
   }
 
   .skill-card {

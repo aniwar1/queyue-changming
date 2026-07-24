@@ -216,9 +216,10 @@ describe('data-driven attack forms', () => {
     game.levelUp()
     expect(game.snapshot().nextXp).toBeGreaterThan(firstRequirement)
     expect(game.snapshot().choices.map((choice: { track: string }) => choice.track)).toEqual(['projectile', 'ultimate', 'wingman', 'tempo'])
-    expect(game.snapshot().choices[0].desc).toContain('锁定子弹路线')
-    expect(game.snapshot().choices[0].desc).toContain('不可更换')
-    expect(game.snapshot().choices[1].desc).toContain('锁定大招路线')
+    expect(game.snapshot().choices[0].desc).toContain('引此式入阵')
+    expect(game.snapshot().choices[0].desc).not.toMatch(/锁定|不可更换/)
+    expect(game.snapshot().choices[1].desc).toContain('悟此诀入阵')
+    expect(game.snapshot().choices[1].desc).not.toMatch(/锁定|不可更换/)
   })
 
   it('hides spirit-pet stat upgrades until the first pet has been recruited', () => {
@@ -316,7 +317,8 @@ describe('data-driven attack forms', () => {
     projectileGame.level = 5
     projectileGame.levelUp()
     expect(projectileGame.choices[0].effects).toContainEqual({ key: 'attackForm', value: selectedAttackForm })
-    expect(projectileGame.choiceView(projectileGame.choices[0]).desc).toContain('子弹路线已锁定')
+    expect(projectileGame.choiceView(projectileGame.choices[0]).desc).toContain('招式精进至 Lv.2')
+    expect(projectileGame.choiceView(projectileGame.choices[0]).desc).not.toMatch(/锁定|不可更换/)
     projectileGame.selectSkill(projectileGame.choices[0].id)
     expect(projectileGame.snapshot()).toMatchObject({ attackFormName: `形态${selectedAttackForm}`, attackFormLevel: 2 })
     projectileGame.applyEffect('attackForm', selectedAttackForm === 1 ? 3 : 1)

@@ -180,8 +180,9 @@ describe('GameCanvasAdvanced boot flow', () => {
     })
 
     render(<GameCanvasAdvanced {...props} />)
-    expect(await screen.findByText('三轨进阶')).toBeInTheDocument()
-    expect(screen.getByText(/首次定型后永久锁定/)).toBeInTheDocument()
+    expect(await screen.findByText('三脉同开')).toBeInTheDocument()
+    expect(screen.getByText('剑破长夜，神威荡魔，灵契随行，择一照却月。')).toBeInTheDocument()
+    expect(screen.queryByText(/锁定|不可更换/)).not.toBeInTheDocument()
     expect(screen.getByText(/Lv\.2/)).toBeInTheDocument()
   })
 
