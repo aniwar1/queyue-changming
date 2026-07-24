@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Crown, Flame, Pause, Play, UserRound, X } from 'lucide-react'
-import { WangRongGame, type GameSnapshot } from '../game/enginePhaser'
+import { QueyueGame, type GameSnapshot } from '../game/enginePhaser'
 import type { GameAudio } from '../game/audio'
 import type { GameConfig, HeroDef } from '../game/runtimeConfig'
 import '../advanced.css'
@@ -9,7 +9,7 @@ type BootState = 'booting' | 'ready' | 'error'
 
 export default function GameCanvasAdvanced({ config, hero, audio }: { config: GameConfig; hero: HeroDef; audio: GameAudio | null }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const gameRef = useRef<WangRongGame | null>(null)
+  const gameRef = useRef<QueyueGame | null>(null)
   const [snap, setSnap] = useState<GameSnapshot | null>(null)
   const [bootState, setBootState] = useState<BootState>('booting')
   const [bootError, setBootError] = useState('')
@@ -21,7 +21,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
     setBootState('booting')
     setBootError('')
     try {
-      const game = new WangRongGame(canvasRef.current, { onState: setSnap }, { config, hero, audio })
+      const game = new QueyueGame(canvasRef.current, { onState: setSnap }, { config, hero, audio })
       gameRef.current = game
       setSnap(game.snapshot())
       game.start()
@@ -85,9 +85,16 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
           </div>
           <span>距月华分流 {snap?.nextMilestoneIn ?? 2} 级</span>
         </div>
-        <div className={`boss-state ${bossPresent ? 'is-present' : ''} ${snap?.bossRaging ? 'is-raging' : ''}`} aria-live="polite">
-          <span className="boss-icon" aria-hidden="true">{snap?.bossRaging ? <Flame size={20} /> : <Crown size={20} />}</span>
-          <span><small>{bossPresent ? (snap?.bossRaging ? '红怒形态' : '首领来袭') : `${snap?.eliteAlive ?? 0} 精英在场`}</small><b>{bossPresent ? snap?.bossName : '精英警戒'}</b></span>
+        <div
+          className={`boss-state ${bossPresent ? 'is-present' : ''} ${snap?.bossRaging ? 'is-raging' : ''}`}
+          style={{ '--boss-accent': snap?.bossAccent ?? 'oklch(0.76 0.11 78)' } as CSSProperties}
+          aria-live="polite"
+        >
+          <span className="boss-icon" aria-hidden="true">
+            {bossPresent ? <strong className="boss-glyph">{snap?.bossGlyph || '王'}</strong> : <Crown size={20} />}
+            {bossPresent && <i>{snap?.bossRaging ? <Flame size={11} /> : <Crown size={11} />}</i>}
+          </span>
+          <span><small>{bossPresent ? (snap?.bossRaging ? `红怒 · ${snap?.bossFormName}` : snap?.bossFormName) : `${snap?.eliteAlive ?? 0} 精英在场`}</small><b>{bossPresent ? snap?.bossName : '精英警戒'}</b></span>
           {bossPresent && <i><em style={{ width: `${Math.max(0, Math.min(1, snap?.bossHpFrac ?? 0)) * 100}%` }} /></i>}
         </div>
         <div className="combat-command">
@@ -273,9 +280,13 @@ function VictoryCinematic({ snap, onRestart }: { snap: GameSnapshot; onRestart: 
           <b className="victory-seal">却月</b>
         </div>
         <div className="victory-summary">
-          <p className="panel-kicker">十关尽破 · 群魔退潮</p>
+          <p className="panel-kicker">十关尽破 · 长夜将阑</p>
           <h2>却月长明</h2>
-          <p className="victory-verse">月门重合，万剑归鞘。城头第一盏灯穿过长夜，照见三道未肯后退的身影。</p>
+          <div className="victory-epilogue">
+            <p>蚀月魔君坠下云海时，东方尚未泛白。先照亮孤峰的，是一城百姓从窗前重新举起的灯。</p>
+            <p>城门终于开启，却没有凯旋的鼓声。三名守烽人只是把残火添进灯盏，坐在断桥尽头，看月幕上最后一道裂痕缓缓合拢。</p>
+            <p>后来史官写道：“却月”并非驱月西退，“长明”也不是永无黑夜。它只意味着，每逢长夜抵城，总有人先一步站到光前。</p>
+          </div>
           <div className="victory-score">{snap.score.toLocaleString()}<span>得分</span></div>
           <p className="stat-line">击杀 <b>{snap.kills}</b> · 时长 <b>{snap.seconds}</b> 秒 · 等级 <b>{snap.level}</b></p>
           <div className="panel-actions"><button className="btn" onClick={onRestart}>再战十关</button></div>

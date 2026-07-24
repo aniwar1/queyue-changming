@@ -9,7 +9,8 @@ import {
   heroAttackPose,
   isCreatureVisualForm,
   isDemonVisualForm,
-  WangRongGame,
+  QueyueGame,
+  sweptLaserIntersectsProjectile,
 } from './engineRuntime'
 import { gameConfigFixture, heroFixture } from '../test/gameConfigFixture'
 import type { GameConfig, MonsterDef, SkillDef } from './runtimeConfig'
@@ -37,10 +38,10 @@ const config: GameConfig = {
   ],
 }
 
-function createGame(gameConfig: GameConfig = config, hero = heroFixture): WangRongGame {
+function createGame(gameConfig: GameConfig = config, hero = heroFixture): QueyueGame {
   const canvas = document.createElement('canvas')
   vi.spyOn(canvas, 'getContext').mockReturnValue({} as CanvasRenderingContext2D)
-  return new WangRongGame(canvas, { onState: vi.fn() }, { config: gameConfig, hero, audio: null })
+  return new QueyueGame(canvas, { onState: vi.fn() }, { config: gameConfig, hero, audio: null })
 }
 
 function monster(overrides: Partial<MonsterDef> = {}): MonsterDef {
@@ -563,6 +564,44 @@ describe('data-driven attack forms', () => {
     expect(game.enemyBolts.map((bolt: { ownerUid: number }) => bolt.ownerUid)).toEqual([2])
   })
 
+  it('treats the entire fast laser sweep as a guard surface between rendered frames', () => {
+    const sweep = {
+      origin: { x: 170, y: 360 },
+      previousEnd: { x: 1000, y: 120 },
+      currentEnd: { x: 1000, y: 600 },
+      width: 8,
+    }
+
+    expect(sweptLaserIntersectsProjectile(
+      { x: 610, y: 356 },
+      { x: 630, y: 364 },
+      5,
+      sweep,
+    )).toBe(true)
+    expect(sweptLaserIntersectsProjectile(
+      { x: 700, y: 680 },
+      { x: 720, y: 690 },
+      5,
+      sweep,
+    )).toBe(false)
+  })
+
+  it('erases a hostile shot caught between the previous and current laser aim', () => {
+    const engineer = gameConfigFixture.heroes.find((hero) => hero.attackKind === 'laser')!
+    const game = createGame(config, engineer) as any
+    game.firing = true
+    game.previousLaserGuardEnd = { x: 1000, y: 120 }
+    game.aimX = 1000
+    game.aimY = 600
+    game.enemyBolts = [
+      { x: 620, y: 360, vx: 3, vy: 0, r: 5, dmg: 3, age: 0, color: 'rgb(200,40,40)', ownerUid: 7 },
+    ]
+
+    game.updateEnemyBolts()
+
+    expect(game.enemyBolts).toHaveLength(0)
+  })
+
   it('uses attack speed to shorten continuous-laser damage intervals', () => {
     const engineer = gameConfigFixture.heroes.find((hero) => hero.attackKind === 'laser')!
     const normal = createGame(config, engineer) as any
@@ -714,7 +753,16 @@ describe('data-driven attack forms', () => {
     expect(enemySpriteFrameIndex('storm_scout', 'sun_archer', 'minion')).toBe(2)
     expect(enemySpriteFrameIndex('moon_assassin', 'moonshade_demon', 'minion')).toBe(3)
     expect(enemySpriteFrameIndex('crystal_spider', 'crystal_spider', 'minion')).toBe(4)
-    expect(enemySpriteFrameIndex('crimson_overlord', 'moon_beast', 'boss')).toBe(5)
+    const bossFrames = [
+      enemySpriteFrameIndex('crimson_overlord', 'moon_beast', 'boss'),
+      enemySpriteFrameIndex('frost_queen', 'frost_demon_queen', 'boss'),
+      enemySpriteFrameIndex('storm_warlord', 'storm_titan', 'boss'),
+      enemySpriteFrameIndex('venom_oracle', 'venom_archdemon', 'boss'),
+      enemySpriteFrameIndex('astral_dragon', 'astral_dragon', 'boss'),
+      enemySpriteFrameIndex('moon_tyrant', 'moon_tyrant_dragon', 'boss'),
+    ]
+    expect(bossFrames).toEqual([0, 3, 1, 2, 4, 5])
+    expect(new Set(bossFrames).size).toBe(6)
     expect(enemySpriteFrameIndex('gnoll_raider', 'unknown_demon', 'minion')).toBe(0)
   })
 

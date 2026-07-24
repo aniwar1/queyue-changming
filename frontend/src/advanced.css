@@ -76,6 +76,7 @@
 }
 
 .boss-state {
+  --boss-accent: var(--gold);
   display: grid;
   grid-template-columns: 30px minmax(0, 1fr);
   grid-template-rows: 1fr auto;
@@ -83,9 +84,16 @@
   align-items: center;
   padding: 7px 9px;
   color: var(--text-faint);
+  transition: border-color 180ms var(--ease), background-color 180ms var(--ease);
+}
+
+.boss-state.is-present {
+  border-color: color-mix(in oklch, var(--boss-accent) 62%, var(--border));
+  background: color-mix(in oklch, var(--boss-accent) 10%, var(--bg-raised));
 }
 
 .boss-icon {
+  position: relative;
   width: 30px;
   height: 30px;
   display: grid;
@@ -93,9 +101,31 @@
   place-items: center;
   border: 1px solid var(--border);
   border-radius: 50%;
-  color: var(--gold);
+  color: var(--boss-accent);
   background: var(--surface-2);
   transition: transform 180ms var(--ease), color 180ms var(--ease), background-color 180ms var(--ease);
+}
+
+.boss-icon i {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 15px;
+  height: 15px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--boss-accent);
+  border-radius: 50%;
+  color: var(--boss-accent);
+  background: var(--bg);
+}
+
+.boss-glyph {
+  color: var(--boss-accent);
+  font-family: "STKaiti", "KaiTi", serif;
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1;
 }
 
 .boss-state > span:nth-child(2) {
@@ -128,7 +158,7 @@
 .boss-state > i > em {
   display: block;
   height: 100%;
-  background: var(--gold);
+  background: var(--boss-accent);
   transition: width 180ms var(--ease), background-color 180ms var(--ease);
 }
 
@@ -977,13 +1007,21 @@ kbd {
   text-shadow: 0 4px 25px oklch(0.78 0.11 77 / .32);
 }
 
-.victory-verse {
+.victory-epilogue {
   max-width: 44em;
   margin: 0;
   color: var(--text-soft);
   font-family: "FZKai-Z03", "STKaiti", "KaiTi", serif;
-  font-size: clamp(13px, 1.5vw, 18px);
-  line-height: 1.8;
+  font-size: clamp(12px, 1.25vw, 16px);
+  line-height: 1.72;
+}
+
+.victory-epilogue p {
+  margin: 0;
+}
+
+.victory-epilogue p + p {
+  margin-top: 6px;
 }
 
 .victory-score {

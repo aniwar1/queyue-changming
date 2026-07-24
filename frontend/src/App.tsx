@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import homeHeroesArt from './assets/home-heroes-3d-v1.webp'
 import heroPeiLingxiaoArt from './assets/hero-peilingxiao-3d-v2.webp'
 import heroShenYaoArt from './assets/hero-shenyao-3d-v2.webp'
-import heroWangRongrongArt from './assets/hero-wangrongrong-3d-v2.webp'
+import heroGuardianArt from './assets/hero-wangrongrong-3d-v2.webp'
 import prologueSkyshieldFadesArt from './assets/prologue-queyue-01-skyshield-fades-v6.png'
 import prologueDarkBeaconArt from './assets/prologue-queyue-02-dark-beacon-v6.png'
 import prologueSkybridgeCrossingArt from './assets/prologue-queyue-03-skybridge-crossing-v6.png'
@@ -17,40 +17,40 @@ type Screen = 'menu' | 'prologue' | 'heroes' | 'play'
 const PROLOGUE_PANELS = [
   {
     marker: '壹',
-    kicker: '子夜 · 月幕失色',
-    title: '月光从城上退了下去',
-    copy: '景曜城悬在万丈云海之上，千年来没有敌人越过护城天幕。今夜，城外一座烽台突然熄灭，银白穹顶像被夜色咬去一角。钟声沿九重城墙落下，万家窗火一层接一层地暗了。',
-    visualAlt: '绿金甲女将王荣荣、蓝金机关炮手沈曜与白蓝剑客裴凌霄同老匠在城头眺望天幕缺口',
+    kicker: '亥末 · 月蚀入城',
+    title: '先熄的不是灯，是照在城上的天',
+    copy: '景曜城浮在云海，千年以月华织幕，把众生与长夜分开。今夜，北天涌来一痕无声的黑潮，沿着银色穹顶缓缓啃噬。九重警钟尚未敲完，云外的却月烽台已经沉入暗处。',
+    visualAlt: '王荣荣、沈曜与裴凌霄同老匠立于城头，望向被黑潮蚕食的护城月幕',
     image: prologueSkyshieldFadesArt,
   },
   {
     marker: '贰',
-    kicker: '子夜一刻 · 光路断绝',
-    title: '最后一座烽台，在城墙够不到的悬崖上',
-    copy: '城内的月轮仍在转，光却送不过断裂的悬空机轴。老匠指向云外那座黑塔：“却月烽台接住月光，才撑得起整座天幕。镜盘偏了，火种也灭了。城里再亮，照不到它；只有人在塔上，才能把光接回来。”',
-    visualAlt: '老匠向王荣荣、沈曜与裴凌霄说明月光机轴已经断裂，三人必须登上孤峰烽台重启',
+    kicker: '子初 · 光脉俱断',
+    title: '一城月色，系在云外最后一点余烬',
+    copy: '老匠展开阵图，金色光脉尽断在城墙之外。却月烽台不是照路的灯，它是钉住天幕的最后一枚阵钉。镜盘已经偏转，火种只剩一息；城中纵有万盏明灯，也照不到那座孤峰。',
+    visualAlt: '老匠展开断裂的月华阵图，三名守烽人望向云外仅余微光的却月烽台',
     image: prologueDarkBeaconArt,
   },
   {
     marker: '叁',
-    kicker: '子夜二刻 · 悬桥离城',
-    title: '三人过桥，不是迎敌，是去把天幕撑住',
-    copy: '王荣荣护着一盏城头长明火，沈曜背起镜盘绞柄，裴凌霄把登崖索缠在臂上。三人踏上悬桥，身后的城门随即闭合，铁链开始收桥。没有援军会跟来；只要烽台不灭，城门就不必再为他们开一次。',
-    visualAlt: '王荣荣提灯执月刃、沈曜携机关炮与镜盘、裴凌霄持剑负绳越过万丈云海悬桥',
+    kicker: '子正 · 悬桥收尽',
+    title: '桥在身后合拢，前路只剩七息风雪',
+    copy: '王荣荣护住长明火，沈曜负起转动月镜的绞柄，裴凌霄将登崖索缠在腕上。三人踏过悬桥，城门随即落锁，铁链在云雾中寸寸收回。此去没有援军，也不必留归路：烽火若存，城便还在。',
+    visualAlt: '三名守烽人携火种、绞柄与登崖索越过悬桥，身后城门闭合、铁链收回',
     image: prologueSkybridgeCrossingArt,
   },
   {
     marker: '肆',
-    kicker: '子夜三刻 · 烽火接月',
-    title: '月光重新合拢，万魔也看见了三人',
-    copy: '镜盘转过最后一齿，长明火腾起一道照穿云海的光柱。天幕在景曜城上空重新合拢，城中万灯同时亮起。云外的翼魔却齐齐转向孤峰。三人没有离开城防；他们守住的，正是整座城最前面、也最孤独的一盏灯。',
-    visualAlt: '王荣荣重燃烽火、沈曜转正月镜、裴凌霄持剑迎敌，光柱修复山城天幕并引来翼魔',
+    kicker: '丑初 · 长明照夜',
+    title: '他们接回月光，也把自己交给了长夜',
+    copy: '镜盘咬合最后一齿，长明火化作白虹，穿云而起。景曜城上空，破碎的月幕重新缝合，万家灯火一时俱明。更远处，群魔也循光回首。孤峰已成黑潮中的礁石，而三人站在礁石最前。',
+    visualAlt: '长明火化作白虹修复护城月幕，三名守烽人转身迎向循光而来的群魔',
     image: prologueMoonBeaconLitArt,
   },
 ] as const
 
 const HERO_ART: Record<HeroDef['attackKind'], string> = {
-  wave: heroWangRongrongArt,
+  wave: heroGuardianArt,
   laser: heroShenYaoArt,
   sword: heroPeiLingxiaoArt,
 }
@@ -115,13 +115,13 @@ export default function App() {
     <div className={'shell screen-' + screen}>
       <header className="masthead">
         <div className="brand-lockup">
-          <span className="brand-mark" aria-hidden="true">荣</span>
+          <span className="brand-mark" aria-hidden="true">月</span>
           <div>
             <p className="eyebrow">却月阵图 · 高地守御</p>
-            <h1 className="wordmark">王荣荣耀</h1>
+            <h1 className="wordmark">却月长明</h1>
           </div>
         </div>
-        <p className="tagline">城门未开，天幕却先暗了一角。</p>
+        <p className="tagline">长夜来时，总要有人站在光的前面。</p>
         {screen !== 'menu' && (
           <div className="masthead-actions">
             {audioRef.current && (
@@ -165,7 +165,7 @@ function MissionBrief({ ready, error, onRetry, onPlay }: { ready: boolean; error
         <p className="mission-kicker">卷一 · 却月</p>
         <h2 id="mission-title">却月长明</h2>
         <p className="mission-lead">
-          城外的却月烽台熄了。它是护城天幕最后的阵眼，城内点不亮它；三人必须越过悬桥，把月光重新接回来。
+          月幕将倾，孤烽已暗。三名守烽人越过收起的悬桥，把一城灯火系在云外，也把归路留在身后。
         </p>
         <div className="launch-row">
           {error ? (
@@ -195,8 +195,8 @@ function OpeningComic({ onComplete, onExit }: { onComplete: () => void; onExit: 
       <header className="prologue-heading">
         <div>
           <p className="mission-kicker">序章 · 景曜三十一年</p>
-          <h2 id="prologue-title">朔月围城</h2>
-          <p>山城还浮在云上，罩住它的月光正在一寸一寸熄灭。</p>
+          <h2 id="prologue-title">孤烽照夜</h2>
+          <p>那一夜，景曜城没有失去月亮；它只是第一次看见，谁站在月光之前。</p>
         </div>
         <div className="prologue-actions">
           <button type="button" className="prologue-skip" aria-label="封卷返回首页" onClick={onExit}>
@@ -271,7 +271,7 @@ function HeroSelect({ heroes, onSelect, onReplay }: { heroes: HeroDef[]; onSelec
           <button type="button" className="story-replay" onClick={onReplay}><BookOpen size={14} aria-hidden="true" />重读序章</button>
         </div>
         <h2 id="hero-select-title">选择初始人物</h2>
-        <p>天幕已经重新合拢，三人却留在城外的却月烽台上。魔潮正扑向最后一座阵眼。选一个，守到天明。</p>
+        <p>月幕已经合拢，归桥却已收尽。魔潮循着烽火压向孤峰，选一名守烽人，在长夜吞没最后一寸石阶之前守到天明。</p>
       </header>
       <div className="hero-roster">
         {heroes.map((hero) => {

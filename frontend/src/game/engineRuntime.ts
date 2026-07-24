@@ -190,7 +190,7 @@ export interface GameSnapshot {
   wave: number; stage: number; stageName: string; stagePhase: string; level: number; xp: number; nextXp: number
   choices: SkillChoiceView[]; score: number; kills: number; crystalHp: number; crystalMax: number; ultFrac: number
   status: Status; seconds: number; barrierHp: number; barrierMax: number; barrierActive: boolean; wingmen: number; spiritLevel: number; partnerNames: string[]; bossAlive: number
-  bossRaging: boolean; bossName: string; bossHpFrac: number; eliteAlive: number
+  bossRaging: boolean; bossId: string; bossName: string; bossGlyph: string; bossAccent: string; bossFormName: string; bossHpFrac: number; eliteAlive: number
   attackFormName: string; attackFormLevel: number; attackFormNext: string
   ultimateFormName: string; ultimateFormLevel: number; ultimateFormNext: string; nextMilestoneIn: number
   projectileType: string; projectileDamage: number; projectileLevel: number
@@ -276,7 +276,15 @@ export function getEnemyFigureRole(id: string, kind: EnemyKind): EnemyFigureRole
 }
 
 export function enemySpriteFrameIndex(id: string, visualForm: string, kind: EnemyKind): number {
-  if (kind === 'boss') return 5
+  if (kind === 'boss') {
+    if (id === 'crimson_overlord' || visualForm === 'moon_beast') return 0
+    if (id === 'storm_warlord' || visualForm === 'storm_titan') return 1
+    if (id === 'venom_oracle' || visualForm === 'venom_archdemon') return 2
+    if (id === 'frost_queen' || visualForm === 'frost_demon_queen') return 3
+    if (id === 'astral_dragon' || visualForm === 'astral_dragon') return 4
+    if (id === 'moon_tyrant' || visualForm === 'moon_tyrant_dragon') return 5
+    return [...id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % MONSTER_SPRITE_FRAMES.length
+  }
   if (visualForm.includes('spider') || visualForm.includes('scorpion') || visualForm.includes('beetle')) return 4
   if (visualForm.includes('ogre') || visualForm.includes('golem') || visualForm.includes('titan')) return 1
   const role = getEnemyFigureRole(id, kind)
@@ -286,7 +294,73 @@ export function enemySpriteFrameIndex(id: string, visualForm: string, kind: Enem
   return 0
 }
 
-export class WangRongGame {
+export function bossFormName(id: string, visualForm: string): string {
+  if (id === 'crimson_overlord' || visualForm === 'moon_beast') return '荒角凶兽'
+  if (id === 'frost_queen' || visualForm === 'frost_demon_queen') return '霜冠魔后'
+  if (id === 'storm_warlord' || visualForm === 'storm_titan') return '雷铠巨灵'
+  if (id === 'venom_oracle' || visualForm === 'venom_archdemon') return '百目巫相'
+  if (id === 'astral_dragon' || visualForm === 'astral_dragon') return '星骸魔龙'
+  if (id === 'moon_tyrant' || visualForm === 'moon_tyrant_dragon') return '蚀月帝相'
+  return '异相首领'
+}
+
+interface Point { x: number; y: number }
+interface LaserSweep {
+  origin: Point
+  previousEnd: Point
+  currentEnd: Point
+  width: number
+}
+
+function pointInTriangle(point: Point, a: Point, b: Point, c: Point): boolean {
+  const cross = (p1: Point, p2: Point, p3: Point) => (p2.x - p1.x) * (p3.y - p1.y) - (p2.y - p1.y) * (p3.x - p1.x)
+  const ab = cross(a, b, point)
+  const bc = cross(b, c, point)
+  const ca = cross(c, a, point)
+  return (ab >= 0 && bc >= 0 && ca >= 0) || (ab <= 0 && bc <= 0 && ca <= 0)
+}
+
+function segmentsIntersect(a: Point, b: Point, c: Point, d: Point): boolean {
+  const orient = (p: Point, q: Point, r: Point) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
+  const onSegment = (p: Point, q: Point, r: Point) =>
+    q.x >= Math.min(p.x, r.x) && q.x <= Math.max(p.x, r.x)
+    && q.y >= Math.min(p.y, r.y) && q.y <= Math.max(p.y, r.y)
+  const o1 = orient(a, b, c)
+  const o2 = orient(a, b, d)
+  const o3 = orient(c, d, a)
+  const o4 = orient(c, d, b)
+  if (o1 === 0 && onSegment(a, c, b)) return true
+  if (o2 === 0 && onSegment(a, d, b)) return true
+  if (o3 === 0 && onSegment(c, a, d)) return true
+  if (o4 === 0 && onSegment(c, b, d)) return true
+  return (o1 > 0 !== o2 > 0) && (o3 > 0 !== o4 > 0)
+}
+
+function distanceToSegmentSq(point: Point, start: Point, end: Point): number {
+  const dx = end.x - start.x
+  const dy = end.y - start.y
+  const t = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / (dx * dx + dy * dy || 1)))
+  const offsetX = point.x - (start.x + t * dx)
+  const offsetY = point.y - (start.y + t * dy)
+  return offsetX * offsetX + offsetY * offsetY
+}
+
+export function sweptLaserIntersectsProjectile(previous: Point, current: Point, radius: number, sweep: LaserSweep): boolean {
+  const edges: Array<[Point, Point]> = [
+    [sweep.origin, sweep.previousEnd],
+    [sweep.origin, sweep.currentEnd],
+    [sweep.previousEnd, sweep.currentEnd],
+  ]
+  if (pointInTriangle(previous, sweep.origin, sweep.previousEnd, sweep.currentEnd)
+    || pointInTriangle(current, sweep.origin, sweep.previousEnd, sweep.currentEnd)) return true
+  if (edges.some(([start, end]) => segmentsIntersect(previous, current, start, end))) return true
+  const hitRadiusSq = Math.pow(radius + sweep.width, 2)
+  return edges.some(([start, end]) =>
+    distanceToSegmentSq(previous, start, end) <= hitRadiusSq
+    || distanceToSegmentSq(current, start, end) <= hitRadiusSq)
+}
+
+export class QueyueGame {
   private ctx: CanvasRenderingContext2D
   private battlefieldImage: HTMLImageElement | null = null
   private heroAtlasImage: HTMLImageElement | null = null
@@ -309,6 +383,7 @@ export class WangRongGame {
   private bossSpawned = false
   private bossWaveIndex = 0
   private bossWaveTimer = 0
+  private previousLaserGuardEnd: Point | null = null
   private score = 0
   private kills = 0
   private crystalMax = 140
@@ -437,7 +512,10 @@ export class WangRongGame {
       ultFrac: Math.min(1, 1 - this.ultTimer / this.ultCd()), status: this.status, seconds: Math.floor(this.playFrames / 60),
       barrierHp: Math.max(0, Math.ceil(this.barrierHp)), barrierMax: Math.max(0, Math.ceil(this.barrierMax)),
       barrierActive: this.barrierHp > 0, wingmen: this.wingmen.length, spiritLevel: this.spiritLevel, partnerNames: this.wingmen.map((wing) => this.spiritName(wing.partner)), bossAlive: bosses.length,
-      bossRaging: bosses.some((enemy) => enemy.raging), bossName: leadBoss?.name ?? '', bossHpFrac: leadBoss ? Math.max(0, leadBoss.hp / leadBoss.maxHp) : 0,
+      bossRaging: bosses.some((enemy) => enemy.raging), bossId: leadBoss?.id ?? '', bossName: leadBoss?.name ?? '',
+      bossGlyph: leadBoss?.glyph ?? '', bossAccent: leadBoss?.accent ?? PAL.gold,
+      bossFormName: leadBoss ? bossFormName(leadBoss.id, leadBoss.visualForm) : '',
+      bossHpFrac: leadBoss ? Math.max(0, leadBoss.hp / leadBoss.maxHp) : 0,
       eliteAlive: this.enemies.filter((enemy) => enemy.elite && enemy.hp > 0).length,
       attackFormName, attackFormLevel: attackLevel, attackFormNext: this.attackUpgradeText(this.stats.attackForm, attackLevel + 1),
       ultimateFormName, ultimateFormLevel: ultimateLevel,
@@ -1346,9 +1424,15 @@ export class WangRongGame {
   }
   private updateEnemyBolts(): void {
     const live: EnemyBolt[] = []; const cancelledHero = new Set<Bolt>()
+    const laserSweep = this.currentLaserSweep()
     this.rebuildBoltGrid()
     for (const hostile of this.enemyBolts) {
+      const previous = { x: hostile.x, y: hostile.y }
       hostile.age++; hostile.x += hostile.vx; hostile.y += hostile.vy
+      if (laserSweep && sweptLaserIntersectsProjectile(previous, hostile, hostile.r, laserSweep)) {
+        this.burst(hostile.x, hostile.y, this.attackColor(), 9)
+        continue
+      }
       const ultimateCounter = this.ultimateSwords.find((sword) =>
         sword.age > sword.delay
         && this.circlesOverlap(sword.x, sword.y, Math.max(8, sword.size * 10), hostile.x, hostile.y, hostile.r))
@@ -1372,6 +1456,23 @@ export class WangRongGame {
       if (hostile.age < 220 && hostile.x > -40 && hostile.x < WIDTH + 40 && hostile.y > -40 && hostile.y < HEIGHT + 40) live.push(hostile)
     }
     if (cancelledHero.size) this.bolts = this.bolts.filter((bolt) => !cancelledHero.has(bolt)); this.enemyBolts = live
+    this.previousLaserGuardEnd = laserSweep?.currentEnd ?? null
+  }
+  private currentLaserSweep(): LaserSweep | null {
+    if (this.status !== 'playing' || !this.firing || this.stats.attackForm !== 8) {
+      this.previousLaserGuardEnd = null
+      return null
+    }
+    const angle = Math.atan2(this.aimY - HERO.y, this.aimX - HERO.x)
+    const width = (6 + Math.min(4, this.stats.multishot)) * this.stats.projectileScale
+    const maxEnd = { x: HERO.x + Math.cos(angle) * 1200, y: HERO.y + Math.sin(angle) * 1200 }
+    const currentEnd = this.firstLaserCollision(maxEnd, width).end
+    return {
+      origin: { x: HERO.x, y: HERO.y },
+      previousEnd: this.previousLaserGuardEnd ?? currentEnd,
+      currentEnd,
+      width,
+    }
   }
   private updateBolts(): void {
     const live: Bolt[] = []

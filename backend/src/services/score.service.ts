@@ -1,5 +1,5 @@
 /**
- * Leaderboard business logic for 王荣荣耀.
+ * Leaderboard business logic for 却月长明.
  *
  * Reads and writes the universal dataset's `leaderboard` table. The deployed app holds an
  * app-level credential with READ + WRITE (DML) on the bound dataset, so INSERT works at runtime;

@@ -1,5 +1,5 @@
 /**
- * Advanced WangRong arena.
+ * Advanced Queyue arena.
  *
  * Register: product game surface. Color strategy: full-palette because allies, enemies, bosses,
  * barrier, skills and UI each need a distinct role. Scene: a night battle map beside a single
@@ -161,7 +161,7 @@ export function getEnemyFigureRole(id: string, kind: EnemyKind): EnemyFigureRole
   return 'spearman'
 }
 
-export class WangRongGame {
+export class QueyueGame {
   private ctx: CanvasRenderingContext2D
   private canvas: HTMLCanvasElement
   private cb: GameCallbacks

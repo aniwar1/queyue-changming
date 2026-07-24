@@ -1,10 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import GameCanvasAdvanced from './GameCanvasAdvanced'
-import { WangRongGame } from '../game/enginePhaser'
+import { QueyueGame } from '../game/enginePhaser'
 import { gameConfigFixture, heroFixture } from '../test/gameConfigFixture'
 
-const MockWangRongGame = vi.mocked(WangRongGame)
+const MockQueyueGame = vi.mocked(QueyueGame)
 
 const snapshot = {
   status: 'playing',
@@ -28,7 +28,11 @@ const snapshot = {
   barrierMax: 0,
   bossAlive: 0,
   bossRaging: false,
+  bossId: '',
   bossName: '',
+  bossGlyph: '',
+  bossAccent: '',
+  bossFormName: '',
   bossHpFrac: 0,
   eliteAlive: 0,
   projectileType: '却月弧光',
@@ -56,7 +60,7 @@ const pause = vi.fn()
 const resume = vi.fn()
 
 vi.mock('../game/enginePhaser', () => ({
-  WangRongGame: vi.fn().mockImplementation((_canvas, callbacks) => ({
+  QueyueGame: vi.fn().mockImplementation((_canvas, callbacks) => ({
     snapshot: () => snapshot,
     start: () => {
       start()
@@ -92,8 +96,8 @@ describe('GameCanvasAdvanced boot flow', () => {
     togglePause.mockClear()
     pause.mockClear()
     resume.mockClear()
-    MockWangRongGame.mockClear()
-    Object.assign(snapshot, { level: 1, status: 'playing', choices: [], wingmen: 0, spiritLevel: 0, partnerNames: [], bossAlive: 0, bossRaging: false, bossName: '', bossHpFrac: 0, eliteAlive: 0 })
+    MockQueyueGame.mockClear()
+    Object.assign(snapshot, { level: 1, status: 'playing', choices: [], wingmen: 0, spiritLevel: 0, partnerNames: [], bossAlive: 0, bossRaging: false, bossId: '', bossName: '', bossGlyph: '', bossAccent: '', bossFormName: '', bossHpFrac: 0, eliteAlive: 0 })
   })
 
   it('confirms that the battlefield is ready after the engine starts', async () => {
@@ -145,7 +149,7 @@ describe('GameCanvasAdvanced boot flow', () => {
   })
 
   it('shows a recoverable error when the engine cannot start', async () => {
-    MockWangRongGame.mockImplementationOnce(() => {
+    MockQueyueGame.mockImplementationOnce(() => {
       throw new Error('Canvas context unavailable')
     })
 
@@ -154,7 +158,7 @@ describe('GameCanvasAdvanced boot flow', () => {
     expect(await screen.findByText(/战场未就绪/)).toHaveTextContent('Canvas context unavailable')
     fireEvent.click(screen.getByRole('button', { name: '重新加载' }))
     expect(await screen.findByText('王荣荣 已出阵')).toBeInTheDocument()
-    expect(MockWangRongGame).toHaveBeenCalledTimes(2)
+    expect(MockQueyueGame).toHaveBeenCalledTimes(2)
   })
 
   it('renders a readable track label when an upgrade choice appears', async () => {
@@ -195,10 +199,20 @@ describe('GameCanvasAdvanced boot flow', () => {
   })
 
   it('changes the boss indicator when health crosses into red rage', async () => {
-    Object.assign(snapshot, { bossAlive: 1, bossRaging: true, bossName: '赤甲王', bossHpFrac: .29 })
+    Object.assign(snapshot, {
+      bossAlive: 1,
+      bossRaging: true,
+      bossId: 'crimson_overlord',
+      bossName: '吞月獓',
+      bossGlyph: '獓',
+      bossAccent: 'rgb(255, 146, 118)',
+      bossFormName: '荒角凶兽',
+      bossHpFrac: .29,
+    })
     render(<GameCanvasAdvanced {...props} />)
-    expect(await screen.findByText('红怒形态')).toBeInTheDocument()
-    expect(screen.getByText('赤甲王')).toBeInTheDocument()
+    expect(await screen.findByText('红怒 · 荒角凶兽')).toBeInTheDocument()
+    expect(screen.getByText('吞月獓')).toBeInTheDocument()
+    expect(screen.getByText('獓')).toBeInTheDocument()
   })
 
   it('ends a run without asking the player to join a score ledger', async () => {
@@ -208,7 +222,8 @@ describe('GameCanvasAdvanced boot flow', () => {
 
     expect(await screen.findByText('却月长明')).toBeInTheDocument()
     expect(screen.getByLabelText('十关通关动画')).toBeInTheDocument()
-    expect(screen.getByText('十关尽破 · 群魔退潮')).toBeInTheDocument()
+    expect(screen.getByText('十关尽破 · 长夜将阑')).toBeInTheDocument()
+    expect(screen.getByText(/每逢长夜抵城，总有人先一步站到光前/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '跳过演出' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '再战十关' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()

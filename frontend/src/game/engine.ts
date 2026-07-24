@@ -1,5 +1,5 @@
 /**
- * 王荣荣耀 — a 王者荣耀-flavored crystal-defense arena, drawn on a 2D canvas.
+ * 却月长明，一场绘制于二维画布上的高地守御战。
  *
  * Framework-free: React mounts it, hands it a canvas, and subscribes to snapshots. The engine owns
  * its requestAnimationFrame loop, input (aim + hold-to-fire, ultimate), and rendering.
@@ -88,7 +88,7 @@ const PAL = {
   hpfill: 'rgb(120, 220, 120)',
 } as const
 
-export class WangRongGame {
+export class QueyueGame {
   private ctx: CanvasRenderingContext2D
   private canvas: HTMLCanvasElement
   private cb: GameCallbacks

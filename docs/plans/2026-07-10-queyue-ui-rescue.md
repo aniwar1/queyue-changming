@@ -1,4 +1,4 @@
-# 王荣荣耀界面与启动体验 Implementation Plan
+# 却月长明界面与启动体验 Implementation Plan
 
 **Goal:** 修复战场启动无反馈与故障不可恢复问题，并把首页和战斗页重构为清晰、克制的赛事作战台。
 
@@ -66,5 +66,5 @@
 1. 运行 `npm test`、前后端 build、`backend npm run preflight`。
 2. 真实浏览器验证首页、进入战场、画布更新、排行榜、返回与移动端。
 3. 打包时排除依赖、Git、环境文件和测试产物，确认 Dockerfile 位于包根。
-4. 使用既有 `app_id=wangrong-glory-7a1973a05ec3` 发布新版本并轮询到 online。
+4. 使用既有“却月长明”应用标识发布新版本并轮询到 online。
 5. 在固定 URL 上重复桌面与移动端冒烟测试。
