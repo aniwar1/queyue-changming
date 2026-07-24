@@ -587,6 +587,29 @@ describe('data-driven attack forms', () => {
     expect(game.enemyBolts).toHaveLength(0)
   })
 
+  it('lets every active ultimate form erase hostile projectiles without consuming its strike', () => {
+    const game = createGame() as any
+    for (let form = 0; form < 10; form++) {
+      game.stats.ultForm = form
+      game.ultTimer = 0
+      game.ultimateSwords = []
+      game.castUltimate()
+      const strike = game.ultimateSwords[0]
+      strike.x = 500
+      strike.y = 300
+      strike.vx = 0
+      strike.vy = 0
+      strike.age = strike.delay + 1
+      const strikeCount = game.ultimateSwords.length
+      game.enemyBolts = [{ x: 500, y: 300, vx: 0, vy: 0, r: 7, dmg: 5, age: 0, color: 'rgb(200,40,40)', ownerUid: form }]
+
+      game.updateEnemyBolts()
+
+      expect(game.enemyBolts, `ultimate form ${form}`).toHaveLength(0)
+      expect(game.ultimateSwords, `ultimate form ${form}`).toHaveLength(strikeCount)
+    }
+  })
+
   it('spends sword-qi pierce on hostile projectiles before consuming the sword qi', () => {
     const game = createGame() as any
     game.bolts = [{ x: 500, y: 300, vx: 0, vy: 0, baseVx: 0, baseVy: 0, r: 24, dmg: 10, pierce: 3, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 2, age: 0, phase: 0, hitIds: new Set() }]

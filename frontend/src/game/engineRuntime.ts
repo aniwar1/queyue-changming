@@ -1308,6 +1308,13 @@ export class WangRongGame {
     this.rebuildBoltGrid()
     for (const hostile of this.enemyBolts) {
       hostile.age++; hostile.x += hostile.vx; hostile.y += hostile.vy
+      const ultimateCounter = this.ultimateSwords.find((sword) =>
+        sword.age > sword.delay
+        && this.circlesOverlap(sword.x, sword.y, Math.max(8, sword.size * 10), hostile.x, hostile.y, hostile.r))
+      if (ultimateCounter) {
+        this.burst(hostile.x, hostile.y, ultimateCounter.color, 9)
+        continue
+      }
       const counter = this.nearbyBolts(hostile.x, hostile.y, hostile.r).find((bolt) => !cancelledHero.has(bolt) && this.circlesOverlap(bolt.x, bolt.y, bolt.r, hostile.x, hostile.y, hostile.r))
       if (counter) {
         if (counter.pierce > 0) counter.pierce--
