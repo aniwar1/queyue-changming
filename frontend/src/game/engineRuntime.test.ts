@@ -143,6 +143,10 @@ describe('data-driven attack forms', () => {
         levelDamageGrowth: .04,
         levelUltimateGrowth: .05,
         levelPetGrowth: .03,
+        lateGrowthStart: 15,
+        lateLevelDamageGrowth: .03,
+        lateLevelUltimateGrowth: .04,
+        lateLevelPetGrowth: .035,
       },
     }
     const game = createGame(config, growthHero) as any
@@ -156,13 +160,25 @@ describe('data-driven attack forms', () => {
     expect(levelSix.ultimateDamage / levelOne.ultimateDamage).toBeCloseTo(1.25, 1)
     expect(levelSix.petDamageMin / levelOne.petDamageMin).toBeCloseTo(1.15, 1)
     expect(levelSix.attackPower).toBeCloseTo(levelOne.attackPower * 1.2, 1)
+
+    game.level = 20
+    const levelTwenty = game.snapshot()
+
+    expect(levelTwenty.projectileDamage / levelOne.projectileDamage).toBeCloseTo(1.91, 1)
+    expect(levelTwenty.ultimateDamage / levelOne.ultimateDamage).toBeCloseTo(2.15, 1)
+    expect(levelTwenty.petDamageMin / levelOne.petDamageMin).toBeCloseTo(1.745, 1)
   })
 
   it('uses stage and hero balance metadata for incoming damage and between-stage repair', () => {
     const balancedStage = { ...config.stages[0], damageScale: .75 }
     const growthHero = {
       ...heroFixture,
-      baseStats: { ...heroFixture.baseStats, stageClearRepair: .15 },
+      baseStats: {
+        ...heroFixture.baseStats,
+        lateGrowthStart: 15,
+        stageClearRepair: .15,
+        lateStageClearRepair: .1,
+      },
     }
     const game = createGame({ ...config, stages: [balancedStage] }, growthHero) as any
     const enemy = game.makeEnemy(monster({ dmg: 20 }))
@@ -170,10 +186,18 @@ describe('data-driven attack forms', () => {
 
     game.crystalMax = 100
     game.crystalHp = 50
+    game.enemyBolts = [{ x: 10 }]
     game.nextXp = 100_000
     game.clearStage()
 
     expect(game.crystalHp).toBe(65)
+    expect(game.enemyBolts).toEqual([])
+
+    game.level = 15
+    game.crystalHp = 50
+    game.clearStage()
+
+    expect(game.crystalHp).toBe(75)
   })
 
   it('labels the laser pierce value as its actual lightning-chain transfer count', () => {
@@ -183,7 +207,7 @@ describe('data-driven attack forms', () => {
     expect(game.snapshot()).toMatchObject({ pierceCount: 1, pierceKind: '传导' })
   })
 
-  it('raises experience requirements and opens fixed three-track milestones every third level', () => {
+  it('raises experience requirements and opens three fixed tracks plus a fourth flexible choice every third level', () => {
     const game = createGame() as any
     expect(game.snapshot().nextXp).toBeGreaterThan(58)
     const firstRequirement = game.snapshot().nextXp
@@ -191,7 +215,7 @@ describe('data-driven attack forms', () => {
     game.xp = game.nextXp
     game.levelUp()
     expect(game.snapshot().nextXp).toBeGreaterThan(firstRequirement)
-    expect(game.snapshot().choices.map((choice: { track: string }) => choice.track)).toEqual(['projectile', 'ultimate', 'wingman'])
+    expect(game.snapshot().choices.map((choice: { track: string }) => choice.track)).toEqual(['projectile', 'ultimate', 'wingman', 'tempo'])
     expect(game.snapshot().choices[0].desc).toContain('锁定子弹路线')
     expect(game.snapshot().choices[0].desc).toContain('不可更换')
     expect(game.snapshot().choices[1].desc).toContain('锁定大招路线')
@@ -205,6 +229,79 @@ describe('data-driven attack forms', () => {
 
     game.addWingmen(1)
     expect(game.rollChoices().map((skill: { id: string }) => skill.id).sort()).toEqual(['wing-damage', 'wing-rate', 'wing-recruit'])
+  })
+
+  it('offers four distinct ordinary upgrades when the live catalog has enough eligible skills', () => {
+    const extraSkills: SkillDef[] = [
+      { id: 'tempo-two', track: 'tempo', name: '连发', desc: '', effects: [{ key: 'fireRate', value: .06 }] },
+      { id: 'crit-one', track: 'crit', name: '锐眼', desc: '', effects: [{ key: 'critChance', value: .05 }] },
+      { id: 'boss-one', track: 'boss', name: '猎王', desc: '', effects: [{ key: 'bossDamage', value: .08 }] },
+    ]
+    const game = createGame({ ...config, skills: [...config.skills, ...extraSkills] }) as any
+    game.level = 4
+    const choices = game.rollChoices()
+
+    expect(choices).toHaveLength(4)
+    expect(new Set(choices.map((choice: SkillDef) => choice.id)).size).toBe(4)
+    expect(choices.every((choice: SkillDef) => choice.effects.every((effect) => !['attackForm', 'ultForm'].includes(effect.key)))).toBe(true)
+  })
+
+  it('runs final-stage bosses as five small waves followed by one large boss', () => {
+    const bossA = monster({ id: 'boss-a', name: '小首领', kind: 'boss', hp: 100, dmg: 20, r: 40 })
+    const bossB = monster({ id: 'boss-b', name: '大首领', kind: 'boss', hp: 200, dmg: 30, r: 50 })
+    const finalStage = {
+      id: 10, name: '终局', minionIds: [], bossIds: ['boss-b'], minionCount: 0, spawnEvery: 12,
+      hpScale: 2, speedScale: 1, damageScale: .8, final: true,
+      bossWaves: [
+        { bossIds: ['boss-a'], label: '小首领一', hpScale: .5, damageScale: .75, sizeScale: .8 },
+        { bossIds: ['boss-a'], label: '小首领二', hpScale: .48, damageScale: .72, sizeScale: .8 },
+        { bossIds: ['boss-a'], label: '小首领三', hpScale: .46, damageScale: .69, sizeScale: .8 },
+        { bossIds: ['boss-a'], label: '小首领四', hpScale: .44, damageScale: .66, sizeScale: .8 },
+        { bossIds: ['boss-a'], label: '小首领五', hpScale: .42, damageScale: .63, sizeScale: .8 },
+        { bossIds: ['boss-b'], label: '终极首领', hpScale: 1.1, damageScale: 1.05, sizeScale: 1.2 },
+      ],
+    }
+    const game = createGame({ ...config, monsters: [bossA, bossB], stages: [finalStage] }) as any
+    game.startStage(0)
+    game.updateStage()
+
+    expect(game.snapshot()).toMatchObject({ stagePhase: '最终战', bossAlive: 1, bossName: '小首领' })
+    expect(game.enemies[0]).toMatchObject({ maxHp: 120, dmg: 12, r: 32 })
+
+    for (let wave = 1; wave < 5; wave++) {
+      game.enemies = []
+      game.updateStage()
+      game.bossWaveTimer = 1
+      game.updateStage()
+      expect(game.snapshot()).toMatchObject({ bossAlive: 1, bossName: '小首领' })
+    }
+
+    game.enemies = []
+    game.updateStage()
+    game.bossWaveTimer = 1
+    game.updateStage()
+    expect(game.snapshot()).toMatchObject({ bossAlive: 1, bossName: '大首领' })
+    expect(game.enemies[0]).toMatchObject({ maxHp: 460, r: 60 })
+    expect(game.enemies[0].dmg).toBeCloseTo(25.2)
+
+    game.enemies = []
+    game.updateStage()
+    expect(game.snapshot().status).toBe('victory')
+  })
+
+  it('spawns both configured bosses together from stage seven onward', () => {
+    const first = monster({ id: 'boss-a', name: '双王甲', kind: 'boss' })
+    const second = monster({ id: 'boss-b', name: '双王乙', kind: 'boss' })
+    const stage = {
+      id: 7, name: '双王关', minionIds: [], bossIds: ['boss-a', 'boss-b'], minionCount: 0,
+      spawnEvery: 16, hpScale: 1, speedScale: 1, damageScale: 1, final: false,
+    }
+    const game = createGame({ ...config, monsters: [first, second], stages: [stage] }) as any
+    game.startStage(0)
+    game.updateStage()
+
+    expect(game.snapshot()).toMatchObject({ stagePhase: '首领', bossAlive: 2 })
+    expect(game.enemies.map((enemy: { id: string }) => enemy.id)).toEqual(['boss-a', 'boss-b'])
   })
 
   it('locks projectile and ultimate routes after the first selection and only offers upgrades for that route', () => {

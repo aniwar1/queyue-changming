@@ -1,5 +1,5 @@
 import type { GameAudio } from './audio'
-import type { GameConfig, HeroDef, MonsterDef, PartnerDef, SkillDef, SkillEffectKey, SkillTrack, StageDef } from './runtimeConfig'
+import type { BossWaveDef, GameConfig, HeroDef, MonsterDef, PartnerDef, SkillDef, SkillEffectKey, SkillTrack, StageDef } from './runtimeConfig'
 import battlefieldArtUrl from '../assets/battlefield-moon-beacon-v3.png'
 import heroAtlasUrl from '../assets/battle-heroes-atlas-v3.png'
 import monsterAtlasUrl from '../assets/battle-monsters-atlas-v2.png'
@@ -247,8 +247,8 @@ const ARCHER = new Set(['storm_scout', 'sun_archer', 'war_drummer'])
 const ASSASSIN = new Set(['shadow_runner', 'blade_wisp', 'void_tick', 'plague_rat', 'moon_assassin', 'crystal_spider'])
 const MYSTIC = new Set(['venom_crawler', 'frostling', 'scarlet_mage'])
 const TELEPORTERS = new Set(['shadow_runner', 'blade_wisp', 'void_tick', 'moon_assassin', 'crystal_spider'])
-const ERRATIC = new Set(['venom_crawler', 'frostling', 'plague_rat', 'thunder_bird', 'astral_dragon'])
-const CREATURE_FORMS = new Set(['ember_sprite', 'shadow_rider', 'venom_scorpion', 'frost_spirit', 'stone_golem', 'blade_wraith', 'thunder_bird', 'void_beetle', 'plague_rat', 'lava_hound', 'crystal_spider', 'abyss_golem', 'storm_titan', 'astral_dragon', 'moon_beast'])
+const ERRATIC = new Set(['venom_crawler', 'frostling', 'plague_rat', 'thunder_bird', 'astral_dragon', 'moon_tyrant_dragon'])
+const CREATURE_FORMS = new Set(['ember_sprite', 'shadow_rider', 'venom_scorpion', 'frost_spirit', 'stone_golem', 'blade_wraith', 'thunder_bird', 'void_beetle', 'plague_rat', 'lava_hound', 'crystal_spider', 'abyss_golem', 'storm_titan', 'astral_dragon', 'moon_tyrant_dragon', 'moon_beast'])
 const DEMON_FORMS = new Set(['frost_demon_queen', 'venom_archdemon', 'iron_ogre', 'bone_lancer_demon', 'mirror_demon', 'moonshade_demon', 'scarlet_demon', 'sunfire_demon', 'war_drum_ogre'])
 const ELITE_AFFIX_LABELS = new Map(ELITE_AFFIX_POOL.map((affix) => [affix.id, affix.label]))
 
@@ -307,6 +307,8 @@ export class WangRongGame {
   private minionsLeft = 0
   private spawnTimer = 0
   private bossSpawned = false
+  private bossWaveIndex = 0
+  private bossWaveTimer = 0
   private score = 0
   private kills = 0
   private crystalMax = 140
@@ -408,7 +410,8 @@ export class WangRongGame {
   restart(): void {
     this.audio?.setPaused(false)
     this.status = 'playing'; this.stagePhase = 'break'; this.stageIndex = 0; this.stage = this.config.stages[0]; this.stageTimer = 8
-    this.minionsLeft = 0; this.spawnTimer = 0; this.bossSpawned = false; this.score = 0; this.kills = 0; this.playFrames = 0; this.tick = 0
+    this.minionsLeft = 0; this.spawnTimer = 0; this.bossSpawned = false; this.bossWaveIndex = 0; this.bossWaveTimer = 0
+    this.score = 0; this.kills = 0; this.playFrames = 0; this.tick = 0
     this.enemies = []; this.bolts = []; this.enemyBolts = []; this.ultimateSwords = []; this.particles = []; this.rings = []; this.traces = []; this.callouts = []; this.wingmen = []
     this.lastHitSoundTick = -1; this.guardSourceTick = -1; this.guardSourceLength = -1; this.guardSourceEnemies = null; this.guardSources = []
     this.enemyGrid.clear(); this.enemyCandidates.length = 0; this.boltGrid.clear(); this.boltCandidates.length = 0; this.spatialQueryStamp = 0
@@ -487,7 +490,9 @@ export class WangRongGame {
       wingmanDamage: 3, wingmanCdMul: 1, wingmanRange: 520, wingmanPierce: 0, wingmanSplash: 0,
       slowChance: 0, slowPower: 0.25, stunChance: 0, knockback: 0, damageReduction: 0, repairOnKill: 0,
       xpGain: 1, scoreGain: 1, choiceLuck: 0, nextXpMul: 1, bossDamage: 1, bossArmorBreak: 0, execute: 0,
-      levelDamageGrowth: 0, levelUltimateGrowth: 0, levelPetGrowth: 0, stageClearRepair: 0 }
+      levelDamageGrowth: 0, levelUltimateGrowth: 0, levelPetGrowth: 0,
+      lateGrowthStart: 12, lateLevelDamageGrowth: 0, lateLevelUltimateGrowth: 0, lateLevelPetGrowth: 0,
+      stageClearRepair: 0, lateStageClearRepair: 0 }
   }
   private resetStats(): void {
     this.stats = this.makeStats()
@@ -504,7 +509,9 @@ export class WangRongGame {
   }
   private phaseText(): string {
     if (this.status === 'paused') return '暂停'; if (this.status === 'choosing') return '升级'; if (this.status === 'victory') return '通关'
-    if (this.stagePhase === 'break') return '准备'; if (this.stagePhase === 'minions') return '敌群'; if (this.stagePhase === 'boss') return '首领'; return '最终战'
+    if (this.stagePhase === 'break') return '准备'; if (this.stagePhase === 'minions') return '敌群'
+    if (this.stagePhase === 'boss') return this.stage.final ? '最终战' : '首领'
+    return '最终战'
   }
   private emit(): void { this.cb.onState(this.snapshot()) }
   private fireCd(): number { return Math.max(3, Math.round(22 * this.stats.fireCdMul)) }
@@ -531,10 +538,10 @@ export class WangRongGame {
   }
 
   private startStage(index: number): void {
-    this.stageIndex = index; this.stage = this.config.stages[index]; this.stagePhase = this.stage.final ? 'final' : 'minions'
+    this.stageIndex = index; this.stage = this.config.stages[index]; this.stagePhase = 'minions'
     this.minionsLeft = this.stage.minionCount; this.spawnTimer = 20; this.bossSpawned = false
-    if (this.stage.final) this.spawnBosses()
-    this.pushCallout(this.stage.final ? '五魔临城' : `第 ${this.stage.id} 关`, this.stage.final ? PAL.gold : PAL.danger)
+    this.bossWaveIndex = 0; this.bossWaveTimer = 0
+    this.pushCallout(this.stage.final ? '终局魔潮' : `第 ${this.stage.id} 关`, this.stage.final ? PAL.gold : PAL.danger)
     this.emit()
   }
   private updateStage(): void {
@@ -546,9 +553,19 @@ export class WangRongGame {
         this.spawnTimer = Math.max(9, this.stage.spawnEvery - Math.floor(this.level / 7))
       }
     }
-    if (this.stagePhase === 'minions' && this.minionsLeft <= 0 && this.enemies.length === 0) { this.stagePhase = 'boss'; this.spawnBosses(); this.emit() }
-    if (this.stagePhase === 'boss' && this.bossSpawned && this.enemies.length === 0) this.clearStage()
-    if (this.stagePhase === 'final' && this.minionsLeft <= 0 && this.enemies.length === 0) this.win()
+    if (this.stagePhase === 'minions' && this.minionsLeft <= 0 && this.enemies.length === 0) {
+      this.stagePhase = 'boss'; this.spawnBosses(); this.emit()
+    }
+    if (this.stagePhase === 'boss' && this.bossSpawned && this.enemies.length === 0) {
+      const waveCount = this.stage.bossWaves?.length || 1
+      if (this.bossWaveIndex >= waveCount) this.clearStage()
+      else {
+        this.bossSpawned = false; this.bossWaveTimer = 72; this.enemyBolts = []
+        this.pushCallout(`下一阵 · ${this.bossWaveIndex + 1}/${waveCount}`, PAL.paper)
+      }
+    } else if (this.stagePhase === 'boss' && !this.bossSpawned && this.bossWaveTimer > 0 && --this.bossWaveTimer <= 0) {
+      this.spawnBosses()
+    }
   }
   private spawnMinion(): void {
     const ids = this.stage.minionIds; const id = ids[(this.tick + this.minionsLeft * 7 + this.kills * 3) % ids.length]
@@ -557,12 +574,14 @@ export class WangRongGame {
   }
   private spawnBosses(): void {
     this.bossSpawned = true; this.audio?.play('boss_spawn')
-    const templates = this.stage.bossIds.map((id) => this.bosses.get(id)).filter(Boolean) as MonsterDef[]
+    const wave: BossWaveDef = this.stage.bossWaves?.[this.bossWaveIndex] ?? { bossIds: this.stage.bossIds }
+    const templates = wave.bossIds.map((id) => this.bosses.get(id)).filter(Boolean) as MonsterDef[]
+    this.bossWaveIndex++
     templates.forEach((template, index) => {
       const y = templates.length === 1 ? 360 : LANE_TOP + 66 + index * ((LANE_BOTTOM - LANE_TOP - 132) / Math.max(1, templates.length - 1))
-      this.enemies.push(this.makeEnemy(template, y))
+      this.enemies.push(this.makeEnemy(template, y, undefined, wave))
     })
-    this.pushCallout(templates.length > 1 ? '五首领齐至' : templates[0]?.name ?? '首领', PAL.gold)
+    this.pushCallout(wave.label ?? (templates.length > 1 ? '双首领压阵' : templates[0]?.name ?? '首领'), PAL.gold)
   }
   private baseBehavior(template: MonsterDef): EnemyBehavior {
     if (template.kind === 'boss') {
@@ -590,14 +609,18 @@ export class WangRongGame {
     }
     return picked
   }
-  private makeEnemy(template: MonsterDef, fixedY?: number, forcedAffixes?: EliteAffixId[]): Enemy {
-    const scale = template.kind === 'boss' ? this.stage.hpScale * (this.stage.final ? 0.86 : 1) : this.stage.hpScale
-    const hp = Math.ceil(template.hp * scale + this.stage.id * 2)
+  private makeEnemy(template: MonsterDef, fixedY?: number, forcedAffixes?: EliteAffixId[], bossWave?: BossWaveDef): Enemy {
+    const bossHpScale = template.kind === 'boss' ? Math.max(.1, bossWave?.hpScale ?? 1) : 1
+    const bossDamageScale = template.kind === 'boss' ? Math.max(.1, bossWave?.damageScale ?? 1) : 1
+    const bossSizeScale = template.kind === 'boss' ? Math.max(.5, bossWave?.sizeScale ?? 1) : 1
+    const scale = template.kind === 'boss' ? this.stage.hpScale * bossHpScale : this.stage.hpScale
+    const hp = Math.ceil(template.hp * scale + this.stage.id * 2 - 1e-9)
     const stageDamageScale = Math.max(0, this.stage.damageScale ?? 1)
     const affixes = template.kind === 'boss' ? [] : forcedAffixes ?? this.rollEliteAffixes()
     const enemy: Enemy = { ...template, uid: ++this.enemyUid, x: WIDTH + (template.kind === 'boss' ? 80 : 42),
       y: fixedY ?? LANE_TOP + 32 + ((this.tick * 53 + this.enemies.length * 97) % (LANE_BOTTOM - LANE_TOP - 64)),
-      hp, maxHp: hp, speed: template.speed * this.stage.speedScale, dmg: template.dmg * stageDamageScale, hitFlash: 0, slow: 0, stun: 0, burn: 0,
+      hp, maxHp: hp, r: template.r * bossSizeScale, speed: template.speed * this.stage.speedScale,
+      dmg: template.dmg * stageDamageScale * bossDamageScale, hitFlash: 0, slow: 0, stun: 0, burn: 0,
       behavior: this.baseBehavior(template), elite: affixes.length > 0, affixes, scaleMul: 1, resilience: template.kind === 'boss' ? .9 : 0,
       damageTakenMul: 1, shootCd: 42 + this.enemyUid % 38, teleportCd: 110 + this.enemyUid % 90, dashCd: 0,
       motionPhase: (this.enemyUid * 1.618) % (Math.PI * 2), projectileCount: Math.max(1, template.projectileCount ?? 1),
@@ -656,7 +679,9 @@ export class WangRongGame {
   }
   private clearStage(): void {
     this.score += Math.round(this.stage.id * 600 * this.stats.scoreGain); this.gainXp(64 + this.stage.id * 18)
-    const repair = this.crystalMax * Math.max(0, this.stats.stageClearRepair)
+    this.enemyBolts = []
+    const lateRepair = this.level >= Math.max(2, this.stats.lateGrowthStart) ? this.stats.lateStageClearRepair : 0
+    const repair = this.crystalMax * Math.max(0, this.stats.stageClearRepair + lateRepair)
     this.crystalHp = Math.min(this.crystalMax, this.crystalHp + repair)
     const next = this.stageIndex + 1
     if (next >= this.config.stages.length) { this.win(); return }
@@ -673,16 +698,19 @@ export class WangRongGame {
   }
   private rollChoices(): SkillDef[] {
     if (this.level > 1 && this.level % 3 === 0) {
-      return [this.pickMilestoneChoice('projectile'), this.pickMilestoneChoice('ultimate'), this.pickMilestoneChoice('wingman')]
+      const choices = [this.pickMilestoneChoice('projectile'), this.pickMilestoneChoice('ultimate'), this.pickMilestoneChoice('wingman')]
+      const bonusPool = this.config.skills.filter((skill) => this.canOfferSkill(skill, false) && !choices.some((choice) => choice.id === skill.id))
+      if (bonusPool.length) choices.push(this.pickWeighted(bonusPool))
+      return choices
     }
     const candidates = this.config.skills.filter((skill) => this.canOfferSkill(skill, false))
     let pool = candidates.filter((skill) => !this.acquired.has(skill.id))
-    if (pool.length < 3) {
+    if (pool.length < 4) {
       for (const skill of candidates) this.acquired.delete(skill.id)
       pool = candidates.slice()
     }
     const result: SkillDef[] = []
-    while (result.length < 3 && pool.length) { const picked = this.pickWeighted(pool); result.push(picked); pool = pool.filter((skill) => skill.id !== picked.id) }
+    while (result.length < 4 && pool.length) { const picked = this.pickWeighted(pool); result.push(picked); pool = pool.filter((skill) => skill.id !== picked.id) }
     return result
   }
   private canOfferSkill(skill: SkillDef, milestone: boolean): boolean {
@@ -1051,10 +1079,14 @@ export class WangRongGame {
     }
   }
   private combatValue(value: number): number { return Math.round(Math.max(0, value) * 10) / 10 }
-  private levelMultiplier(growth: number): number { return 1 + Math.max(0, this.level - 1) * Math.max(0, growth) }
-  private levelDamageMultiplier(): number { return this.levelMultiplier(this.stats.levelDamageGrowth) }
-  private levelUltimateMultiplier(): number { return this.levelMultiplier(this.stats.levelUltimateGrowth) }
-  private levelPetMultiplier(): number { return this.levelMultiplier(this.stats.levelPetGrowth) }
+  private levelMultiplier(growth: number, lateGrowth: number): number {
+    const levels = Math.max(0, this.level - 1)
+    const lateLevels = Math.max(0, this.level - Math.max(2, this.stats.lateGrowthStart))
+    return 1 + levels * Math.max(0, growth) + lateLevels * Math.max(0, lateGrowth)
+  }
+  private levelDamageMultiplier(): number { return this.levelMultiplier(this.stats.levelDamageGrowth, this.stats.lateLevelDamageGrowth) }
+  private levelUltimateMultiplier(): number { return this.levelMultiplier(this.stats.levelUltimateGrowth, this.stats.lateLevelUltimateGrowth) }
+  private levelPetMultiplier(): number { return this.levelMultiplier(this.stats.levelPetGrowth, this.stats.lateLevelPetGrowth) }
   private projectileDamage(): number {
     const formMultiplier = this.stats.attackForm === 3 ? .72 : this.stats.attackForm === 9 ? .68 : 1
     return this.stats.boltDamage * this.levelDamageMultiplier() * formMultiplier
@@ -1814,8 +1846,12 @@ export class WangRongGame {
     } else if (enemy.visualForm === 'stone_golem' || enemy.visualForm === 'abyss_golem' || enemy.visualForm === 'storm_titan') {
       c.strokeStyle = PAL.ink; c.lineWidth = 8; c.beginPath(); c.moveTo(-8, 7); c.lineTo(-10, 20); c.moveTo(8, 7); c.lineTo(10, 20); c.stroke(); c.fillStyle = color; this.roundRect(-15, -9, 30, 24, 4); c.fill(); c.fillStyle = accent; this.roundRect(-10, -20, 20, 14, 3); c.fill(); c.strokeStyle = color; c.lineWidth = 9; c.beginPath(); c.moveTo(-14, -3); c.lineTo(-25, 9); c.moveTo(14, -3); c.lineTo(25, 9); c.stroke(); c.strokeStyle = accent; c.lineWidth = 2; c.beginPath(); c.moveTo(-9, 1); c.lineTo(1, 9); c.lineTo(10, -1); c.stroke(); c.fillStyle = PAL.ink; c.fillRect(-6, -15, 4, 3); c.fillRect(3, -15, 4, 3)
       if (enemy.visualForm === 'storm_titan') { c.strokeStyle = accent; c.lineWidth = 3; c.beginPath(); c.moveTo(-18, -12); c.lineTo(-8, -25); c.lineTo(0, -18); c.lineTo(9, -29); c.lineTo(18, -13); c.stroke() }
-    } else if (enemy.visualForm === 'astral_dragon') {
+    } else if (enemy.visualForm === 'astral_dragon' || enemy.visualForm === 'moon_tyrant_dragon') {
       c.strokeStyle = color; c.lineWidth = 14; c.beginPath(); c.moveTo(30, 11); c.bezierCurveTo(12, -7, -8, 20, -25, 0); c.bezierCurveTo(-39, -15, -33, -26, -20, -23); c.stroke(); c.fillStyle = color; c.beginPath(); c.moveTo(-20, -31); c.lineTo(-38, -24); c.lineTo(-31, -10); c.lineTo(-14, -13); c.closePath(); c.fill(); c.fillStyle = accent; c.beginPath(); c.moveTo(-30, -25); c.lineTo(-40, -35); c.lineTo(-26, -30); c.fill(); c.beginPath(); c.moveTo(-18, -28); c.lineTo(-12, -39); c.lineTo(-12, -25); c.fill(); c.strokeStyle = accent; c.lineWidth = 3; for (let x = -8; x < 29; x += 9) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 4, -8); c.stroke() } c.fillStyle = PAL.paper; c.fillRect(-31, -24, 3, 3)
+      if (enemy.visualForm === 'moon_tyrant_dragon') {
+        c.strokeStyle = PAL.rageCore; c.lineWidth = 3; c.beginPath(); c.arc(-25, -25, 16, Math.PI * .18, Math.PI * 1.82); c.stroke()
+        c.fillStyle = PAL.rage; c.beginPath(); c.moveTo(-12, -29); c.lineTo(-2, -45); c.lineTo(4, -27); c.closePath(); c.fill()
+      }
     }
     c.restore()
   }

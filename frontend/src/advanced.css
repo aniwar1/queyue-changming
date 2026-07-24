@@ -719,12 +719,12 @@ kbd {
 }
 
 .skill-panel {
-  width: min(760px, 96%);
+  width: min(980px, 96%);
 }
 
 .skill-options {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   margin-top: 18px;
 }

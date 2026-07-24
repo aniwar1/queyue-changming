@@ -19,9 +19,12 @@ export interface MonsterDef {
   projectileSpeed?: number; projectileRadius?: number; rangedAnchorX?: number
   shootCadence?: number; rageShootCadence?: number; radialBurstEvery?: number
 }
+export interface BossWaveDef {
+  bossIds: string[]; label?: string; hpScale?: number; damageScale?: number; sizeScale?: number
+}
 export interface StageDef {
   id: number; name: string; minionIds: string[]; bossIds: string[]; minionCount: number; spawnEvery: number
-  hpScale: number; speedScale: number; damageScale?: number; final: boolean
+  hpScale: number; speedScale: number; damageScale?: number; bossWaves?: BossWaveDef[]; final: boolean
 }
 export interface AttackMode { id: number; name: string; description: string; mechanic: string; color: string; accent: string; soundCue: string; visualProfile: Record<string, unknown> }
 export interface UltimateForm { id: number; name: string; shortName: string; description: string; color: string; accent: string }

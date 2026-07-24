@@ -73,6 +73,18 @@ export function runtimeMonsterFromRow(row: Record<string, any>): RuntimeMonster 
 
 export function runtimeStageFromRow(row: Record<string, any>): RuntimeStage {
   const meta = jsonObject(row.meta)
+  const bossWaves = Array.isArray(meta.boss_waves)
+    ? meta.boss_waves.map((wave: unknown) => {
+      const value = jsonObject(wave)
+      return {
+        bossIds: Array.isArray(value.boss_ids) ? value.boss_ids.map(String) : [],
+        ...(value.label ? { label: String(value.label) } : {}),
+        hpScale: Math.max(.1, Number(value.hp_scale ?? 1)),
+        damageScale: Math.max(.1, Number(value.damage_scale ?? 1)),
+        sizeScale: Math.max(.5, Number(value.size_scale ?? 1)),
+      }
+    }).filter((wave: { bossIds: string[] }) => wave.bossIds.length > 0)
+    : []
   return {
     id: Number(row.stage_id),
     name: row.stage_name,
@@ -83,6 +95,7 @@ export function runtimeStageFromRow(row: Record<string, any>): RuntimeStage {
     hpScale: Number(meta.hp_scale ?? 1),
     speedScale: Number(meta.speed_scale ?? 1),
     damageScale: Math.max(0, Number(meta.damage_scale ?? 1)),
+    bossWaves,
     final: meta.final === true,
   }
 }
@@ -166,11 +179,11 @@ export async function loadGameConfig(): Promise<GameConfig> {
   const counts = { skills: skills.length, stages: stages.length, minions: monsters.filter((m) => m.kind === 'minion').length, bosses: monsters.filter((m) => m.kind === 'boss').length, attackModes: attackModes.length, ultimateForms: ultimateForms.length, heroes: heroes.length, partners: partners.length, audioCues: audioCues.length }
   assertCompleteGameConfig(counts)
 
-  return { version: 'moon-beacon-balance-v3-20260723', skills, monsters, stages, attackModes, ultimateForms, heroes, partners, audioCues }
+  return { version: 'moon-beacon-gauntlet-v4-20260724', skills, monsters, stages, attackModes, ultimateForms, heroes, partners, audioCues }
 }
 
 export function assertCompleteGameConfig(counts: { skills: number; stages: number; minions: number; bosses: number; attackModes: number; ultimateForms: number; heroes: number; partners: number; audioCues: number }): void {
-  const expected = { skills: 100, stages: 10, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 10, heroes: 3, partners: 120, audioCues: 13 }
+  const expected = { skills: 300, stages: 10, minions: 20, bosses: 6, attackModes: 10, ultimateForms: 10, heroes: 3, partners: 120, audioCues: 13 }
   const invalid = Object.entries(expected).filter(([key, count]) => counts[key as keyof typeof counts] !== count)
   if (invalid.length) throw new Error(`游戏配置不完整：${invalid.map(([key, count]) => `${key} 应为 ${count}`).join('，')}`)
 }

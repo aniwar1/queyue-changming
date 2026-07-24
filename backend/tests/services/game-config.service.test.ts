@@ -3,15 +3,15 @@ import { assertCompleteGameConfig, runtimeMonsterFromRow, runtimeStageFromRow } 
 
 describe('game config completeness', () => {
   it('rejects a catalog that loses one of the three starting heroes', () => {
-    expect(() => assertCompleteGameConfig({ skills: 100, stages: 10, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 10, heroes: 2, partners: 120, audioCues: 13 })).toThrow('heroes 应为 3')
+    expect(() => assertCompleteGameConfig({ skills: 300, stages: 10, minions: 20, bosses: 6, attackModes: 10, ultimateForms: 10, heroes: 2, partners: 120, audioCues: 13 })).toThrow('heroes 应为 3')
   })
 
   it('accepts the complete ten-stage production catalog', () => {
-    expect(() => assertCompleteGameConfig({ skills: 100, stages: 10, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 10, heroes: 3, partners: 120, audioCues: 13 })).not.toThrow()
+    expect(() => assertCompleteGameConfig({ skills: 300, stages: 10, minions: 20, bosses: 6, attackModes: 10, ultimateForms: 10, heroes: 3, partners: 120, audioCues: 13 })).not.toThrow()
   })
 
   it('rejects the retired six-stage catalog', () => {
-    expect(() => assertCompleteGameConfig({ skills: 100, stages: 6, minions: 20, bosses: 5, attackModes: 10, ultimateForms: 10, heroes: 3, partners: 120, audioCues: 13 })).toThrow('stages 应为 10')
+    expect(() => assertCompleteGameConfig({ skills: 300, stages: 6, minions: 20, bosses: 6, attackModes: 10, ultimateForms: 10, heroes: 3, partners: 120, audioCues: 13 })).toThrow('stages 应为 10')
   })
 
   it('maps the fourth boss barrage profile from dataset metadata', () => {
@@ -43,6 +43,10 @@ describe('game config completeness', () => {
         hp_scale: 1.16,
         speed_scale: 1,
         damage_scale: .78,
+        boss_waves: [
+          { boss_ids: ['crimson_overlord'], label: '前锋', hp_scale: .48, damage_scale: .7, size_scale: .8 },
+          { boss_ids: ['moon_tyrant'], label: '终极首领', hp_scale: 1.1, damage_scale: 1.05, size_scale: 1.2 },
+        ],
         final: false,
       },
     })).toMatchObject({
@@ -52,6 +56,10 @@ describe('game config completeness', () => {
       hpScale: 1.16,
       speedScale: 1,
       damageScale: .78,
+      bossWaves: [
+        { bossIds: ['crimson_overlord'], label: '前锋', hpScale: .48, damageScale: .7, sizeScale: .8 },
+        { bossIds: ['moon_tyrant'], label: '终极首领', hpScale: 1.1, damageScale: 1.05, sizeScale: 1.2 },
+      ],
       final: false,
     })
   })
