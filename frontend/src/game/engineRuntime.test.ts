@@ -880,17 +880,58 @@ describe('data-driven attack forms', () => {
     expect(ctx.fillRect).toHaveBeenCalledTimes(2)
   })
 
-  it('keeps the staged sword formation within its simulation budget without losing damage', () => {
+  it('keeps the staged sword formation within its simulation budget and the rebalanced damage budget', () => {
     const game = createGame() as any
     game.stats.ultForm = 1
     game.stats.ultRadius = 500
     game.ultimateFormLevels.set(1, 6)
     const profile = game.ultimateProfile(1, 6)
-    const plannedDamage = profile.count * Math.max(3, game.stats.ultDamage * .32 * profile.damageMul)
+    const plannedDamage = profile.count * Math.max(3, game.stats.ultDamage * .19 * profile.damageMul)
     game.castUltimate()
     expect(game.ultimateSwords.length).toBeLessThanOrEqual(28)
     expect(game.ultimateSwords.reduce((sum: number, sword: { dmg: number }) => sum + sword.dmg, 0)).toBeCloseTo(plannedDamage, 5)
     expect(game.ultimateSwords.some((sword: { delay: number }) => sword.delay > 0)).toBe(true)
+  })
+
+  it('never lets an ultimate build collapse below a 4.6-second cooldown', () => {
+    const game = createGame() as any
+    game.stats.ultCdMul = .1
+    expect(game.ultCd()).toBe(278)
+  })
+
+  it('reserves double-spawn pressure for the final six-boss gauntlet', () => {
+    const game = createGame() as any
+    game.stage = { ...game.stage, id: 5, final: false }
+    expect(game.stageSpawnBurst()).toBe(1)
+    game.stage = { ...game.stage, id: 6 }
+    expect(game.stageSpawnBurst()).toBe(1)
+    game.stage = { ...game.stage, id: 7 }
+    expect(game.stageSpawnBurst()).toBe(1)
+    game.stage = { ...game.stage, id: 10, final: true }
+    expect(game.stageSpawnBurst()).toBe(2)
+  })
+
+  it('adds sustained base damage whenever the chosen projectile route advances', () => {
+    const game = createGame() as any
+    const initialDamage = game.stats.boltDamage
+    game.grantAttackUpgrade(6, 2)
+    expect(game.stats.boltDamage).toBeCloseTo(initialDamage + .8)
+    expect(game.attackUpgradeText(6, 3)).toContain('攻击伤害')
+  })
+
+  it('does not let the per-projectile floor bypass dual-boss damage scaling', () => {
+    const game = createGame() as any
+    const first = game.makeEnemy(monster({ id: 'boss-a', kind: 'boss', dmg: .1 }), 180)
+    const second = game.makeEnemy(monster({ id: 'boss-b', kind: 'boss', dmg: .1 }), 540)
+    first.projectileCount = 1
+    first.stationaryProjectileCount = 1
+    game.enemies = [first, second]
+    game.fireEnemyVolley(first, true)
+    expect(game.enemyBolts[0].dmg).toBe(.75)
+    game.enemies = [first]
+    game.enemyBolts = []
+    game.fireEnemyVolley(first, true)
+    expect(game.enemyBolts[0].dmg).toBe(2)
   })
 
   it('uses indexed ultimate targets instead of scanning every enemy for every sword', () => {

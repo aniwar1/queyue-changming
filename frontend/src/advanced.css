@@ -981,6 +981,122 @@ kbd {
   animation: seal-fall 700ms cubic-bezier(.2, 1.4, .3, 1) 4.35s forwards;
 }
 
+.victory-comic {
+  position: absolute;
+  z-index: 7;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(58px, 7vh, 84px) clamp(16px, 4vw, 58px) clamp(22px, 4vh, 44px);
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(1.025);
+  transition: opacity 650ms var(--ease), transform 850ms var(--ease);
+}
+
+.victory-comic figure {
+  position: relative;
+  width: min(1220px, 100%);
+  max-height: 100%;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid oklch(0.78 0.075 78 / .52);
+  border-radius: 3px;
+  background: oklch(0.07 0.018 172);
+  box-shadow:
+    0 28px 80px oklch(0.02 0.01 170 / .7),
+    inset 0 0 0 5px oklch(0.12 0.02 170 / .82);
+}
+
+.victory-comic figure::after {
+  position: absolute;
+  inset: 0;
+  border: 5px solid oklch(0.07 0.02 170 / .46);
+  content: "";
+  pointer-events: none;
+}
+
+.victory-comic img {
+  display: block;
+  width: 100%;
+  height: min(68vh, 690px);
+  object-fit: cover;
+  animation: victory-panel-drift 9s ease-out both;
+}
+
+.victory-comic figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: clamp(48px, 9vh, 92px) clamp(20px, 4vw, 54px) clamp(18px, 3vh, 34px);
+  color: white;
+  text-align: left;
+  background: linear-gradient(180deg, transparent, oklch(0.055 0.02 172 / .92) 58%);
+  text-shadow: 0 2px 10px oklch(0.02 0.01 170 / .9);
+}
+
+.victory-comic figcaption p {
+  margin: 0 0 3px;
+  color: var(--gold-soft);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .28em;
+}
+
+.victory-comic figcaption h2 {
+  margin: 0;
+  color: oklch(0.94 0.06 82);
+  font-family: "FZKai-Z03", "STKaiti", "KaiTi", serif;
+  font-size: clamp(28px, 4vw, 54px);
+  font-weight: 500;
+  letter-spacing: .12em;
+}
+
+.victory-comic blockquote {
+  max-width: 38em;
+  margin: 6px 0 0;
+  color: oklch(0.91 0.018 92);
+  font-family: "FZKai-Z03", "STKaiti", "KaiTi", serif;
+  font-size: clamp(12px, 1.25vw, 16px);
+  line-height: 1.65;
+}
+
+.victory-comic-nav {
+  position: absolute;
+  z-index: 2;
+  right: clamp(28px, 6vw, 86px);
+  bottom: clamp(30px, 6vh, 62px);
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.victory-comic-dots {
+  display: flex;
+  gap: 7px;
+}
+
+.victory-comic-dots button {
+  width: 25px;
+  height: 3px;
+  border: 0;
+  padding: 0;
+  background: oklch(0.76 0.02 90 / .5);
+  cursor: pointer;
+  transition: width 220ms var(--ease), background 220ms var(--ease);
+}
+
+.victory-comic-dots button.is-current {
+  width: 42px;
+  background: var(--gold-soft);
+  box-shadow: 0 0 12px oklch(0.84 0.08 80 / .52);
+}
+
+.victory-comic-next {
+  min-width: 84px;
+  padding: 9px 18px;
+  font-size: 12px;
+}
+
 .victory-summary {
   position: absolute;
   z-index: 7;
@@ -1038,12 +1154,19 @@ kbd {
   font-size: 12px;
 }
 
-.victory-veil.is-complete .victory-sky {
+.victory-veil.is-comic .victory-sky,
+.victory-veil.is-summary .victory-sky {
   opacity: .26;
   transform: scale(1.04);
 }
 
-.victory-veil.is-complete .victory-summary {
+.victory-veil.is-comic .victory-comic {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.victory-veil.is-summary .victory-summary {
   opacity: 1;
   pointer-events: auto;
   transform: none;
@@ -1079,9 +1202,15 @@ kbd {
   to { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-4deg); }
 }
 
+@keyframes victory-panel-drift {
+  from { transform: scale(1.045); }
+  to { transform: scale(1); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .victory-veil .victory-sky { opacity: .26; transform: none; }
-  .victory-veil .victory-summary { opacity: 1; pointer-events: auto; transform: none; }
+  .victory-veil.is-comic .victory-comic,
+  .victory-veil.is-summary .victory-summary { opacity: 1; pointer-events: auto; transform: none; }
   .victory-veil * { animation-duration: 1ms !important; animation-delay: 0ms !important; }
 }
 
@@ -1202,6 +1331,39 @@ kbd {
 
   .combat-viewport .panel {
     margin: auto;
+  }
+
+  .combat-viewport .victory-veil {
+    align-items: stretch;
+    overflow: hidden;
+    padding: 0;
+  }
+
+  .victory-comic {
+    padding: 54px 10px 14px;
+  }
+
+  .victory-comic img {
+    height: min(72vh, 590px);
+  }
+
+  .victory-comic figcaption {
+    padding: 78px 16px 58px;
+  }
+
+  .victory-comic blockquote {
+    max-width: 29em;
+    line-height: 1.5;
+  }
+
+  .victory-comic-nav {
+    right: 25px;
+    bottom: 25px;
+  }
+
+  .victory-summary {
+    overflow-y: auto;
+    place-content: safe center;
   }
 
   .combat-hints {

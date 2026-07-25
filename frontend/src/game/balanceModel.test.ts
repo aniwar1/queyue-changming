@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { HeroDef, MonsterDef, StageDef } from './runtimeConfig'
-import { barrageProjectilesPerSecond, bossTtkSeconds, heroSingleTargetDps, stagePressureIndex, stageSpawnDurationSeconds } from './balanceModel'
+import {
+  barrageProjectilesPerSecond,
+  bossTtkSeconds,
+  heroSingleTargetDps,
+  projectileBuildDps,
+  spiritBuildDps,
+  stagePressureIndex,
+  stageSpawnDurationSeconds,
+  ultimateBuildDps,
+} from './balanceModel'
 
 const stages: StageDef[] = [
   { id: 1, name: '青铜峡谷', minionIds: [], bossIds: [], minionCount: 30, spawnEvery: 30, hpScale: 1.12, speedScale: .96, final: false },
@@ -26,7 +35,7 @@ describe('moon beacon balance model', () => {
     const growth = pressure.slice(1).map((value, index) => value / pressure[index])
     expect(growth.every((ratio) => ratio >= 1.2 && ratio <= 1.32)).toBe(true)
     expect(growth[2]).toBeLessThan(1.3)
-    expect(stages.map(stageSpawnDurationSeconds)).toEqual([15, 17.1, 18.4, 18.9, 8.4])
+    expect(stages.map(stageSpawnDurationSeconds)).toEqual([15, 17.1, 18.4, 18.9, 16.8])
   })
 
   it('keeps the three heroes within a narrow base single-target DPS band', () => {
@@ -49,5 +58,26 @@ describe('moon beacon balance model', () => {
     expect(barrageProjectilesPerSecond(frost)).toBeLessThan(barrageProjectilesPerSecond(storm))
     expect(barrageProjectilesPerSecond(storm)).toBeLessThan(barrageProjectilesPerSecond(venom))
     expect(barrageProjectilesPerSecond(venom, true)).toBeGreaterThan(barrageProjectilesPerSecond(venom) * 1.8)
+  })
+
+  it('keeps a level-20 ultimate build useful but below sustained projectile and spirit damage', () => {
+    const projectile = projectileBuildDps({
+      level: 20, damage: 19.8, growth: .06, lateGrowth: .045,
+      fireCooldownFrames: 14.4, effectiveProjectiles: 1.3,
+    })
+    const spirit = spiritBuildDps({
+      level: 20, damage: 16.4, growth: .065, lateGrowth: .05,
+      companions: 4, cooldownFrames: 32, partnerDamageMultiplier: 1.05,
+    })
+    const ultimate = ultimateBuildDps({
+      level: 20, damage: 43.9, growth: .035, lateGrowth: .018,
+      cooldownFrames: 374, profileCoefficient: 62.4, strikeScale: .19,
+    })
+
+    expect(projectile).toBeGreaterThan(260)
+    expect(spirit / projectile).toBeGreaterThan(.95)
+    expect(spirit / projectile).toBeLessThan(1.3)
+    expect(ultimate / projectile).toBeGreaterThan(.55)
+    expect(ultimate / projectile).toBeLessThan(.8)
   })
 })

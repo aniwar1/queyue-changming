@@ -593,7 +593,7 @@ export class QueyueGame {
   }
   private emit(): void { this.cb.onState(this.snapshot()) }
   private fireCd(): number { return Math.max(3, Math.round(22 * this.stats.fireCdMul)) }
-  private ultCd(): number { return Math.max(150, Math.round(480 * this.stats.ultCdMul)) }
+  private ultCd(): number { return Math.max(278, Math.round(480 * this.stats.ultCdMul)) }
 
   private onDown = (event: PointerEvent): void => {
     if (this.status !== 'playing') return
@@ -626,7 +626,7 @@ export class QueyueGame {
     if (this.stagePhase === 'break') { if (--this.stageTimer <= 0) this.startStage(this.stageIndex); return }
     if (this.minionsLeft > 0) {
       if (--this.spawnTimer <= 0) {
-        const burst = this.stage.final || this.stage.id >= 5 ? 2 : 1
+        const burst = this.stageSpawnBurst()
         for (let i = 0; i < burst && this.minionsLeft > 0; i++) { this.spawnMinion(); this.minionsLeft-- }
         this.spawnTimer = Math.max(9, this.stage.spawnEvery - Math.floor(this.level / 7))
       }
@@ -644,6 +644,9 @@ export class QueyueGame {
     } else if (this.stagePhase === 'boss' && !this.bossSpawned && this.bossWaveTimer > 0 && --this.bossWaveTimer <= 0) {
       this.spawnBosses()
     }
+  }
+  private stageSpawnBurst(): number {
+    return this.stage.final ? 2 : 1
   }
   private spawnMinion(): void {
     const ids = this.stage.minionIds; const id = ids[(this.tick + this.minionsLeft * 7 + this.kills * 3) % ids.length]
@@ -846,7 +849,7 @@ export class QueyueGame {
       case 'critDamage': this.stats.critDamage += value; break
       case 'ultDamage': this.stats.ultDamage += value; break
       case 'ultRadius': this.stats.ultRadius += value; break
-      case 'ultCooldown': this.stats.ultCdMul = Math.max(0.35, this.stats.ultCdMul * (1 - value)); break
+      case 'ultCooldown': this.stats.ultCdMul = Math.max(0.58, this.stats.ultCdMul * (1 - value)); break
       case 'ultKnockback': this.stats.ultKnockback += value; break
       case 'ultFreeze': this.stats.ultFreeze = Math.max(this.stats.ultFreeze, value); break
       case 'ultExecute': this.stats.ultExecute += value; break
@@ -907,6 +910,7 @@ export class QueyueGame {
     }
   }
   private grantAttackUpgrade(form: number, level: number): void {
+    this.stats.boltDamage += .8
     switch (form) {
       case 0: level % 2 ? this.stats.boltPierce++ : this.stats.projectileScale = Math.min(2.6, this.stats.projectileScale + .18); break
       case 1: this.stats.boltDamage += 1.1; this.stats.boltSpeedMul += .08; break
@@ -942,51 +946,52 @@ export class QueyueGame {
       case 4: this.stats.ultFreeze = Math.max(this.stats.ultFreeze, 18); break
       case 5: this.stats.burn += 2; break
       case 6: this.stats.ultRadius += 24; break
-      case 7: this.stats.ultCdMul = Math.max(.35, this.stats.ultCdMul * .94); break
+      case 7: this.stats.ultCdMul = Math.max(.58, this.stats.ultCdMul * .97); break
       case 8: this.stats.ultDamage += 4; break
       case 9: this.stats.ultExecute += .02; break
     }
   }
   private grantUltimateUpgrade(form: number, level: number): void {
     switch (form) {
-      case 0: this.stats.ultDamage += 3.2; break
+      case 0: this.stats.ultDamage += 1.8; break
       case 1: this.stats.ultRadius += 20; break
       case 2: this.stats.ultKnockback += 12; break
-      case 3: this.stats.ultDamage += 2.6; break
+      case 3: this.stats.ultDamage += 1.5; break
       case 4: this.stats.ultFreeze += 4 + level; break
       case 5: this.stats.burn += 1.5; break
       case 6: this.stats.ultRadius += 26; break
-      case 7: this.stats.ultCdMul = Math.max(.35, this.stats.ultCdMul * .93); break
-      case 8: this.stats.ultDamage += 4.5; break
+      case 7: this.stats.ultCdMul = Math.max(.58, this.stats.ultCdMul * .96); break
+      case 8: this.stats.ultDamage += 2.4; break
       case 9: this.stats.ultExecute = Math.min(.22, this.stats.ultExecute + .015); break
     }
   }
   private attackUpgradeText(form: number, level: number): string {
-    return ([
+    const formDetail = ([
       level % 2 ? '穿透次数 +1' : '弹体宽度 +18%',
-      `伤害 +${this.relativePercent(1.1, this.stats.boltDamage)}；弹速 +8%`,
+      `额外伤害 +${this.relativePercent(1.1, this.stats.boltDamage)}；弹速 +8%`,
       '剑气宽度 +16%；暴击率 +2.5%',
-      `弹道数量 +1；伤害 +${this.relativePercent(.35, this.stats.boltDamage)}`,
+      `弹道数量 +1；额外伤害 +${this.relativePercent(.35, this.stats.boltDamage)}`,
       `摆幅宽度 +20%${level % 2 === 0 ? '；弹道数量 +1' : ''}`,
-      `连锁目标 +1；伤害 +${this.relativePercent(.55, this.stats.boltDamage)}`,
+      `连锁目标 +1；额外伤害 +${this.relativePercent(.55, this.stats.boltDamage)}`,
       '爆炸半径 +26%；弹体宽度 +14%',
       '冰刃数量 +1；减速触发率 +4%',
       '光束宽度 +18%；攻击间隔 -5%',
       '飞剑数量 +1；暴击伤害 +10%',
-    ][form] ?? '形态威力提升') + `（Lv.${level}）`
+    ][form] ?? '形态威力提升')
+    return `攻击伤害 +${this.relativePercent(.8, this.stats.boltDamage)}；${formDetail}（Lv.${level}）`
   }
   private ultimateUpgradeText(form: number, level: number): string {
     return ([
-      `飞剑数量 +4；伤害 +${this.relativePercent(3.2, this.stats.ultDamage)}`,
-      '陨星数量 +2；爆炸半径 +9%',
+      `飞剑数量 +2；伤害 +${this.relativePercent(1.8, this.stats.ultDamage)}`,
+      '陨星数量 +1；爆炸半径 +9%',
       `剑气宽度 +14%；击退强度 +${this.relativePercent(12, Math.max(34, this.stats.ultKnockback))}`,
-      `连锁目标 +1；伤害 +${this.relativePercent(2.6, this.stats.ultDamage)}`,
+      `连锁目标 +1；伤害 +${this.relativePercent(1.5, this.stats.ultDamage)}`,
       `冻结时长 +${Math.max(5, 4 + level)}%`,
       `灼烧伤害 +${this.relativePercent(1.5, this.stats.boltDamage)}`,
       '黑洞半径 +12%；牵引强度 +10%',
-      '飞剑数量 +5；大招冷却 -7%',
-      `龙息宽度 +12%；伤害 +${this.relativePercent(4.5, this.stats.ultDamage)}`,
-      '军阵数量 +2；处决线 +1.5%',
+      '飞剑数量 +3；大招冷却 -4%',
+      `龙息宽度 +12%；伤害 +${this.relativePercent(2.4, this.stats.ultDamage)}`,
+      '军阵数量 +1；处决线 +1.5%',
     ][form] ?? '大招强化') + `（Lv.${level}）`
   }
   private relativePercent(delta: number, current: number): string {
@@ -1179,7 +1184,7 @@ export class QueyueGame {
     return { min: Math.min(...values), max: Math.max(...values) }
   }
   private ultimateStrikeDamage(profile: UltimateProfile, targetCount: number): number {
-    return Math.max(3, this.stats.ultDamage * this.levelUltimateMultiplier() * (targetCount <= 2 ? .32 : .24) * profile.damageMul)
+    return Math.max(3, this.stats.ultDamage * this.levelUltimateMultiplier() * (targetCount <= 2 ? .19 : .13) * profile.damageMul)
   }
   private ultimateTotalDamage(profile: UltimateProfile, targetCount: number): number {
     return this.ultimateStrikeDamage(profile, targetCount) * profile.count
@@ -1241,7 +1246,7 @@ export class QueyueGame {
         const dx = this.aimX - enemy.x; const dy = this.aimY - enemy.y; const distance = Math.hypot(dx, dy) || 1
         const pull = Math.min(150, 62 + level * 12) * (1 - enemy.resilience)
         enemy.x += dx / distance * pull; enemy.y += dy / distance * pull
-        this.damageEnemy(enemy, this.stats.ultDamage * this.levelUltimateMultiplier() * (1.3 + level * .12), color, false)
+        this.damageEnemy(enemy, this.stats.ultDamage * this.levelUltimateMultiplier() * (.42 + level * .05), color, false)
       }
       this.pushRing({ x: this.aimX, y: this.aimY, r: 0, max: radius, life: 0, color })
     }
@@ -1284,16 +1289,16 @@ export class QueyueGame {
   private ultimateProfile(form: number, level: number): UltimateProfile {
     const bonus = Math.max(0, level - 1)
     const profiles: UltimateProfile[] = [
-      { count: 42 + bonus * 4, damageMul: 1 + bonus * .08, speed: 1, size: 1 + bonus * .08, delayStep: 3, pierce: Math.floor(bonus / 2), splash: 0, chain: 0, freeze: 0, burn: 0, entry: 'surround', visual: 'sword', homing: true },
-      { count: 12 + bonus * 2, damageMul: 2.35 + bonus * .16, speed: .78, size: 2.35 + bonus * .16, delayStep: 3, pierce: 0, splash: 118 + bonus * 14, chain: 0, freeze: 0, burn: 2 + bonus * .4, entry: 'rain', visual: 'meteor', homing: false },
-      { count: 3 + Math.floor(bonus / 2), damageMul: 8.5 + bonus * .7, speed: 1.02, size: 3.8 + bonus * .28, delayStep: 6, pierce: 99, splash: 42 + bonus * 10, chain: 0, freeze: 0, burn: 0, entry: 'left', visual: 'wave', homing: false },
-      { count: 24 + bonus * 3, damageMul: 1.05 + bonus * .08, speed: 1.3, size: .92 + bonus * .05, delayStep: 2, pierce: 0, splash: 0, chain: 3 + Math.floor(bonus / 2), freeze: 8, burn: 0, entry: 'sides', visual: 'lightning', homing: true },
-      { count: 18 + bonus * 2, damageMul: 1.18 + bonus * .08, speed: .9, size: 1.25 + bonus * .08, delayStep: 3, pierce: 1, splash: 34 + bonus * 8, chain: 0, freeze: 70 + bonus * 12, burn: 0, entry: 'surround', visual: 'frost', homing: true },
-      { count: 5 + Math.floor(bonus / 2), damageMul: 3.4 + bonus * .25, speed: 1.2, size: 2.3 + bonus * .16, delayStep: 4, pierce: 12, splash: 68 + bonus * 10, chain: 0, freeze: 0, burn: 4 + bonus, entry: 'left', visual: 'phoenix', homing: false },
-      { count: 10 + bonus * 2, damageMul: 1.45 + bonus * .12, speed: .82, size: 1.8 + bonus * .12, delayStep: 4, pierce: 1, splash: 92 + bonus * 16, chain: 0, freeze: 18, burn: 0, entry: 'surround', visual: 'void', homing: true },
-      { count: 48 + bonus * 5, damageMul: .68 + bonus * .045, speed: 1.55 + bonus * .05, size: .72 + bonus * .035, delayStep: 1, pierce: 0, splash: 0, chain: 0, freeze: 0, burn: 0, entry: 'sides', visual: 'blade', homing: true },
-      { count: 1 + Math.floor(bonus / 3), damageMul: 18 + bonus * 1.4, speed: .9, size: 5.2 + bonus * .38, delayStep: 8, pierce: 99, splash: 112 + bonus * 16, chain: 0, freeze: 0, burn: 2 + bonus * .5, entry: 'left', visual: 'dragon', homing: false },
-      { count: 18 + bonus * 2, damageMul: 2.25 + bonus * .16, speed: 1.08, size: 1.35 + bonus * .08, delayStep: 2, pierce: 4 + Math.floor(bonus / 2), splash: 24 + bonus * 6, chain: 0, freeze: 0, burn: 0, entry: 'left', visual: 'army', homing: false },
+      { count: 42 + bonus * 2, damageMul: 1 + bonus * .04, speed: 1, size: 1 + bonus * .08, delayStep: 3, pierce: Math.floor(bonus / 2), splash: 0, chain: 0, freeze: 0, burn: 0, entry: 'surround', visual: 'sword', homing: true },
+      { count: 12 + bonus, damageMul: 2.35 + bonus * .08, speed: .78, size: 2.35 + bonus * .16, delayStep: 3, pierce: 0, splash: 118 + bonus * 14, chain: 0, freeze: 0, burn: 2 + bonus * .4, entry: 'rain', visual: 'meteor', homing: false },
+      { count: 3 + Math.floor(bonus / 3), damageMul: 8.5 + bonus * .35, speed: 1.02, size: 3.8 + bonus * .28, delayStep: 6, pierce: 99, splash: 42 + bonus * 10, chain: 0, freeze: 0, burn: 0, entry: 'left', visual: 'wave', homing: false },
+      { count: 24 + bonus * 2, damageMul: 1.05 + bonus * .04, speed: 1.3, size: .92 + bonus * .05, delayStep: 2, pierce: 0, splash: 0, chain: 3 + Math.floor(bonus / 2), freeze: 8, burn: 0, entry: 'sides', visual: 'lightning', homing: true },
+      { count: 18 + bonus, damageMul: 1.18 + bonus * .04, speed: .9, size: 1.25 + bonus * .08, delayStep: 3, pierce: 1, splash: 34 + bonus * 8, chain: 0, freeze: 70 + bonus * 12, burn: 0, entry: 'surround', visual: 'frost', homing: true },
+      { count: 5 + Math.floor(bonus / 3), damageMul: 3.4 + bonus * .12, speed: 1.2, size: 2.3 + bonus * .16, delayStep: 4, pierce: 12, splash: 68 + bonus * 10, chain: 0, freeze: 0, burn: 4 + bonus, entry: 'left', visual: 'phoenix', homing: false },
+      { count: 10 + bonus, damageMul: 1.45 + bonus * .06, speed: .82, size: 1.8 + bonus * .12, delayStep: 4, pierce: 1, splash: 92 + bonus * 16, chain: 0, freeze: 18, burn: 0, entry: 'surround', visual: 'void', homing: true },
+      { count: 48 + bonus * 3, damageMul: .68 + bonus * .025, speed: 1.55 + bonus * .05, size: .72 + bonus * .035, delayStep: 1, pierce: 0, splash: 0, chain: 0, freeze: 0, burn: 0, entry: 'sides', visual: 'blade', homing: true },
+      { count: 1 + Math.floor(bonus / 4), damageMul: 18 + bonus * .7, speed: .9, size: 5.2 + bonus * .38, delayStep: 8, pierce: 99, splash: 112 + bonus * 16, chain: 0, freeze: 0, burn: 2 + bonus * .5, entry: 'left', visual: 'dragon', homing: false },
+      { count: 18 + bonus, damageMul: 2.25 + bonus * .08, speed: 1.08, size: 1.35 + bonus * .08, delayStep: 2, pierce: 4 + Math.floor(bonus / 2), splash: 24 + bonus * 6, chain: 0, freeze: 0, burn: 0, entry: 'left', visual: 'army', homing: false },
     ]
     const profile = profiles[form] ?? profiles[0]
     return { ...profile, count: Math.min(84, profile.count + Math.max(0, Math.round((this.stats.ultRadius - 215) / 22))) }
@@ -1405,9 +1410,10 @@ export class QueyueGame {
     const count = Math.max(1, anchored ? (enemy.raging ? enemy.rageProjectileCount : enemy.stationaryProjectileCount) : enemy.projectileCount)
     const halfSpread = count >= 8 ? .72 : count >= 4 ? .42 : .22
     const damageScale = count >= 8 ? .24 : count >= 4 ? .34 : .48
+    const projectileDamageFloor = this.enemies.filter((candidate) => candidate.kind === 'boss' && candidate.hp > 0).length > 1 ? .75 : 2
     for (let index = 0; index < count; index++) {
       const spread = count === 1 ? 0 : -halfSpread + halfSpread * 2 * index / (count - 1); const angle = baseAngle + spread
-      const speed = enemy.projectileSpeed * (enemy.raging ? 1.32 : 1); const damage = Math.max(2, enemy.dmg * damageScale * enemy.siegeMul * (enemy.raging ? enemy.rageDamageMul : 1))
+      const speed = enemy.projectileSpeed * (enemy.raging ? 1.32 : 1); const damage = Math.max(projectileDamageFloor, enemy.dmg * damageScale * enemy.siegeMul * (enemy.raging ? enemy.rageDamageMul : 1))
       this.enemyBolts.push({ x: enemy.x - enemy.r, y: enemy.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
         r: enemy.projectileRadius, dmg: damage, age: 0, color: enemy.raging ? PAL.rage : enemy.affixes.includes('scorching') ? PAL.rageCore : PAL.hostileBolt, ownerUid: enemy.uid })
     }
@@ -1416,7 +1422,7 @@ export class QueyueGame {
     for (let index = 0; index < ringCount; index++) {
       const angle = Math.PI * 2 * index / ringCount + enemy.motionPhase
       const speed = enemy.projectileSpeed * (enemy.raging ? 1.18 : .94)
-      const damage = Math.max(2, enemy.dmg * .18 * enemy.siegeMul * (enemy.raging ? enemy.rageDamageMul : 1))
+      const damage = Math.max(projectileDamageFloor, enemy.dmg * .18 * enemy.siegeMul * (enemy.raging ? enemy.rageDamageMul : 1))
       this.enemyBolts.push({ x: enemy.x, y: enemy.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
         r: Math.max(3, enemy.projectileRadius - 1), dmg: damage, age: 0, color: enemy.raging ? PAL.rageCore : enemy.accent, ownerUid: enemy.uid })
     }

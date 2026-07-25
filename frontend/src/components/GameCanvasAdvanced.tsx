@@ -3,6 +3,9 @@ import { Crown, Flame, Pause, Play, UserRound, X } from 'lucide-react'
 import { QueyueGame, type GameSnapshot } from '../game/enginePhaser'
 import type { GameAudio } from '../game/audio'
 import type { GameConfig, HeroDef } from '../game/runtimeConfig'
+import epilogueDemonFalls from '../assets/epilogue-queyue-01-demon-falls-v1.png'
+import epilogueLanternsReturn from '../assets/epilogue-queyue-02-lanterns-return-v1.png'
+import epilogueVigilContinues from '../assets/epilogue-queyue-03-vigil-continues-v1.png'
 import '../advanced.css'
 
 type BootState = 'booting' | 'ready' | 'error'
@@ -252,16 +255,50 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
 }
 
 function VictoryCinematic({ snap, onRestart }: { snap: GameSnapshot; onRestart: () => void }) {
-  const [complete, setComplete] = useState(false)
+  const [phase, setPhase] = useState<'intro' | 'comic' | 'summary'>('intro')
+  const [panelIndex, setPanelIndex] = useState(0)
+  const panels = [
+    {
+      image: epilogueDemonFalls,
+      alt: '蚀月魔君坠下云海，三名守烽人立在残崖上遥望却月城',
+      chapter: '终章之一',
+      title: '月蚀西坠',
+      copy: '魔君坠入云海，天边却仍无曙色。守烽人没有欢呼——长夜尚欠人间一盏灯。',
+    },
+    {
+      image: epilogueLanternsReturn,
+      alt: '却月城门重开，百姓复燃万家灯火，三名守烽人踏过断桥归来',
+      chapter: '终章之二',
+      title: '万灯照归途',
+      copy: '城门无鼓，只有灯火一盏接一盏醒来。断桥彼端，归人踏着微明，走回他们守住的人间。',
+    },
+    {
+      image: epilogueVigilContinues,
+      alt: '三名守烽人在月灯旁休憩，远望灯火通明的却月城与愈合的月幕',
+      chapter: '终章之三',
+      title: '长明在人间',
+      copy: '最后一道月痕合拢时，三人把兵刃放在手边。所谓长明，从不是没有黑夜，而是总有人守在光前。',
+    },
+  ] as const
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setComplete(true), 6200)
+    const timer = window.setTimeout(() => setPhase('comic'), 5200)
     return () => window.clearTimeout(timer)
   }, [])
 
+  const nextPanel = () => {
+    if (panelIndex < panels.length - 1) setPanelIndex((index) => index + 1)
+    else setPhase('summary')
+  }
+  const skip = () => {
+    if (phase === 'intro') setPhase('comic')
+    else if (phase === 'comic') setPhase('summary')
+  }
+  const panel = panels[panelIndex]
+
   return (
-    <div className={`veil victory-veil ${complete ? 'is-complete' : ''}`} aria-label="十关通关动画">
-      <button type="button" className="victory-skip" onClick={() => setComplete(true)}>{complete ? '演出结束' : '跳过演出'}</button>
+    <div className={`veil victory-veil is-${phase}`} aria-label="十关通关动画">
+      {phase !== 'summary' && <button type="button" className="victory-skip" onClick={skip}>{phase === 'intro' ? '进入终章' : '略过漫画'}</button>}
       <div className="victory-cinematic" aria-live="polite">
         <div className="victory-sky" aria-hidden="true">
           <i className="victory-moon" />
@@ -279,6 +316,33 @@ function VictoryCinematic({ snap, onRestart }: { snap: GameSnapshot; onRestart: 
           <span className="victory-hero hero-right" />
           <b className="victory-seal">却月</b>
         </div>
+        <section className="victory-comic" aria-label={`通关漫画，第 ${panelIndex + 1} 幕，共 ${panels.length} 幕`}>
+          <figure>
+            <img src={panel.image} alt={panel.alt} />
+            <figcaption>
+              <p>{panel.chapter}</p>
+              <h2>{panel.title}</h2>
+              <blockquote>{panel.copy}</blockquote>
+            </figcaption>
+          </figure>
+          <div className="victory-comic-nav">
+            <div className="victory-comic-dots" aria-label="漫画进度">
+              {panels.map((item, index) => (
+                <button
+                  type="button"
+                  key={item.title}
+                  className={index === panelIndex ? 'is-current' : ''}
+                  aria-label={`查看第 ${index + 1} 幕：${item.title}`}
+                  aria-current={index === panelIndex ? 'step' : undefined}
+                  onClick={() => setPanelIndex(index)}
+                />
+              ))}
+            </div>
+            <button type="button" className="btn victory-comic-next" onClick={nextPanel}>
+              {panelIndex === panels.length - 1 ? '合卷' : '下一幕'}
+            </button>
+          </div>
+        </section>
         <div className="victory-summary">
           <p className="panel-kicker">十关尽破 · 长夜将阑</p>
           <h2>却月长明</h2>

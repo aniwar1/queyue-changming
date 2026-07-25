@@ -4,12 +4,58 @@ const FRAMES_PER_SECOND = 60
 const BASE_FIRE_COOLDOWN = 22
 const BASE_AUTO_COOLDOWN = 40
 
+export interface GrowthCurve {
+  level: number
+  growth: number
+  lateGrowth: number
+  lateGrowthStart?: number
+}
+
+export interface ProjectileBuild extends GrowthCurve {
+  damage: number
+  fireCooldownFrames: number
+  effectiveProjectiles: number
+}
+
+export interface SpiritBuild extends GrowthCurve {
+  damage: number
+  companions: number
+  cooldownFrames: number
+  partnerDamageMultiplier: number
+}
+
+export interface UltimateBuild extends GrowthCurve {
+  damage: number
+  cooldownFrames: number
+  profileCoefficient: number
+  strikeScale: number
+}
+
+export function levelGrowthMultiplier({ level, growth, lateGrowth, lateGrowthStart = 12 }: GrowthCurve): number {
+  const levels = Math.max(0, level - 1)
+  const lateLevels = Math.max(0, level - Math.max(2, lateGrowthStart))
+  return 1 + levels * Math.max(0, growth) + lateLevels * Math.max(0, lateGrowth)
+}
+
+export function projectileBuildDps(build: ProjectileBuild): number {
+  return build.damage * levelGrowthMultiplier(build) * build.effectiveProjectiles * FRAMES_PER_SECOND / Math.max(3, build.fireCooldownFrames)
+}
+
+export function spiritBuildDps(build: SpiritBuild): number {
+  return build.damage * levelGrowthMultiplier(build) * build.companions * build.partnerDamageMultiplier * FRAMES_PER_SECOND / Math.max(10, build.cooldownFrames)
+}
+
+export function ultimateBuildDps(build: UltimateBuild): number {
+  const castDamage = build.damage * levelGrowthMultiplier(build) * build.profileCoefficient * build.strikeScale
+  return castDamage * FRAMES_PER_SECOND / Math.max(278, build.cooldownFrames)
+}
+
 export function stagePressureIndex(stage: StageDef): number {
   return stage.hpScale * stage.speedScale / stage.spawnEvery * 1000
 }
 
 export function stageSpawnDurationSeconds(stage: StageDef): number {
-  const burst = stage.final || stage.id >= 5 ? 2 : 1
+  const burst = stage.final ? 2 : 1
   return stage.minionCount / burst * stage.spawnEvery / FRAMES_PER_SECOND
 }
 

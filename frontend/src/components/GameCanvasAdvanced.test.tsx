@@ -215,16 +215,28 @@ describe('GameCanvasAdvanced boot flow', () => {
     expect(screen.getByText('獓')).toBeInTheDocument()
   })
 
-  it('ends a run without asking the player to join a score ledger', async () => {
+  it('plays a three-panel illustrated epilogue before showing the final score', async () => {
     Object.assign(snapshot, { status: 'victory', score: 18600, kills: 142, seconds: 300, level: 12 })
 
     render(<GameCanvasAdvanced {...props} />)
 
-    expect(await screen.findByText('却月长明')).toBeInTheDocument()
     expect(screen.getByLabelText('十关通关动画')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '进入终章' }))
+
+    expect(screen.getByLabelText('通关漫画，第 1 幕，共 3 幕')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /蚀月魔君坠下云海/ })).toBeInTheDocument()
+    expect(screen.getByText('月蚀西坠')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '下一幕' }))
+    expect(screen.getByRole('img', { name: /却月城门重开/ })).toBeInTheDocument()
+    expect(screen.getByText('万灯照归途')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '下一幕' }))
+    expect(screen.getByRole('img', { name: /三名守烽人在月灯旁休憩/ })).toBeInTheDocument()
+    expect(screen.getByText('长明在人间')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '合卷' }))
+
+    expect(await screen.findByText('却月长明')).toBeInTheDocument()
     expect(screen.getByText('十关尽破 · 长夜将阑')).toBeInTheDocument()
     expect(screen.getByText(/每逢长夜抵城，总有人先一步站到光前/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '跳过演出' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '再战十关' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(screen.queryByText(/折桂|榜|入册|留名/)).not.toBeInTheDocument()

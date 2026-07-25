@@ -52,6 +52,14 @@ export interface RuntimeStage {
   spawnEvery: number
   hpScale: number
   speedScale: number
+  damageScale: number
+  bossWaves: Array<{
+    bossIds: string[]
+    label?: string
+    hpScale: number
+    damageScale: number
+    sizeScale: number
+  }>
   final: boolean
 }
 
