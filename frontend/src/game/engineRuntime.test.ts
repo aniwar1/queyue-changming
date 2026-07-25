@@ -260,6 +260,23 @@ describe('data-driven attack forms', () => {
     expect(game.rollChoices().map((skill: { id: string }) => skill.id).sort()).toEqual(['wing-damage', 'wing-rate', 'wing-recruit'])
   })
 
+  it('never offers another pet-count increase after the eight-pet cap', () => {
+    const game = createGame() as any
+    game.addWingmen(8)
+    const mixedRecruit: SkillDef = {
+      id: 'wing-mixed-cap',
+      track: 'wingman',
+      name: '群灵砺锋',
+      desc: '',
+      effects: [{ key: 'addWingman', value: 1 }, { key: 'wingmanDamage', value: 1 }],
+    }
+
+    expect(game.wingmen).toHaveLength(8)
+    expect(game.canOfferSkill(config.skills.find((skill) => skill.id === 'wing-recruit'), false)).toBe(false)
+    expect(game.canOfferSkill(mixedRecruit, false)).toBe(false)
+    expect(game.canOfferSkill(config.skills.find((skill) => skill.id === 'wing-damage'), false)).toBe(true)
+  })
+
   it('offers four distinct ordinary upgrades when the live catalog has enough eligible skills', () => {
     const extraSkills: SkillDef[] = [
       { id: 'tempo-two', track: 'tempo', name: '连发', desc: '', effects: [{ key: 'fireRate', value: .06 }] },
@@ -275,7 +292,7 @@ describe('data-driven attack forms', () => {
     expect(choices.every((choice: SkillDef) => choice.effects.every((effect) => !['attackForm', 'ultForm'].includes(effect.key)))).toBe(true)
   })
 
-  it('runs final-stage bosses as five small waves followed by one large boss', () => {
+  it('spawns five small bosses together before the final boss', () => {
     const smallBosses = Array.from({ length: 5 }, (_, index) => monster({
       id: `boss-${index + 1}`, name: `小首领${index + 1}`, kind: 'boss', hp: 100, dmg: 20, r: 40,
     }))
@@ -284,11 +301,7 @@ describe('data-driven attack forms', () => {
       id: 10, name: '终局', minionIds: [], bossIds: ['boss-b'], minionCount: 0, spawnEvery: 12,
       hpScale: 2, speedScale: 1, damageScale: .8, final: true,
       bossWaves: [
-        { bossIds: ['boss-1'], label: '小首领一', hpScale: .5, damageScale: .75, sizeScale: .8 },
-        { bossIds: ['boss-2'], label: '小首领二', hpScale: .48, damageScale: .72, sizeScale: .8 },
-        { bossIds: ['boss-3'], label: '小首领三', hpScale: .46, damageScale: .69, sizeScale: .8 },
-        { bossIds: ['boss-4'], label: '小首领四', hpScale: .44, damageScale: .66, sizeScale: .8 },
-        { bossIds: ['boss-5'], label: '小首领五', hpScale: .42, damageScale: .63, sizeScale: .8 },
+        { bossIds: ['boss-1', 'boss-2', 'boss-3', 'boss-4', 'boss-5'], label: '五曜同临', hpScale: .58, damageScale: .16, sizeScale: .68 },
         { bossIds: ['boss-final'], label: '终极首领', hpScale: 1.1, damageScale: 1.05, sizeScale: 1.2 },
       ],
     }
@@ -296,16 +309,11 @@ describe('data-driven attack forms', () => {
     game.startStage(0)
     game.updateStage()
 
-    expect(game.snapshot()).toMatchObject({ stagePhase: '最终战', bossAlive: 1, bossName: '小首领1' })
-    expect(game.enemies[0]).toMatchObject({ maxHp: 120, dmg: 12, r: 32 })
-
-    for (let wave = 1; wave < 5; wave++) {
-      game.enemies = []
-      game.updateStage()
-      game.bossWaveTimer = 1
-      game.updateStage()
-      expect(game.snapshot()).toMatchObject({ bossAlive: 1, bossName: `小首领${wave + 1}` })
-    }
+    expect(game.snapshot()).toMatchObject({ stagePhase: '最终战', bossAlive: 5, bossName: '五首领同阵 · 5存活' })
+    expect(game.enemies.map((enemy: { id: string }) => enemy.id)).toEqual(['boss-1', 'boss-2', 'boss-3', 'boss-4', 'boss-5'])
+    expect(game.enemies[0].maxHp).toBe(136)
+    expect(game.enemies[0].r).toBeCloseTo(27.2)
+    expect(game.enemies[0].dmg).toBeCloseTo(2.56)
 
     game.enemies = []
     game.updateStage()
@@ -821,6 +829,28 @@ describe('data-driven attack forms', () => {
     game.enemyBolts = [{ x: 500, y: 300, vx: 0, vy: 0, r: 7, dmg: 5, age: 0, color: 'rgb(200,40,40)', ownerUid: 7 }]
     game.updateEnemyBolts()
     expect(game.bolts).toHaveLength(0)
+    expect(game.enemyBolts).toHaveLength(0)
+  })
+
+  it('spends a boss wave pierce layer for each ordinary hero projectile it cancels', () => {
+    const game = createGame() as any
+    const heroBolt = () => ({ x: 500, y: 300, vx: 0, vy: 0, baseVx: 0, baseVy: 0, r: 8, dmg: 10, pierce: 0, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 0, age: 0, phase: 0, hitIds: new Set() })
+    game.enemyBolts = [{
+      x: 500, y: 300, vx: 0, vy: 0, r: 12, dmg: 5, age: 0,
+      color: 'rgb(200,40,40)', ownerUid: 7, form: 'magic_wave', pierce: 2,
+    }]
+
+    game.bolts = [heroBolt()]
+    game.updateEnemyBolts()
+    expect(game.bolts).toHaveLength(0)
+    expect(game.enemyBolts[0].pierce).toBe(1)
+
+    game.bolts = [heroBolt()]
+    game.updateEnemyBolts()
+    expect(game.enemyBolts[0].pierce).toBe(0)
+
+    game.bolts = [heroBolt()]
+    game.updateEnemyBolts()
     expect(game.enemyBolts).toHaveLength(0)
   })
 

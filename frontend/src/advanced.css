@@ -20,24 +20,27 @@
   z-index: 30;
   top: 12px;
   right: 330px;
-  left: 12px;
+  left: 150px;
   border-color: oklch(0.55 0.06 74 / .7);
   background: oklch(0.16 0.024 165 / .97);
   box-shadow: 0 10px 32px oklch(0.06 0.01 165 / .55), inset 0 0 0 2px oklch(0.24 0.03 76 / .75);
 }
 
 .screen-play .combat-viewport {
+  display: grid;
+  place-items: center;
   width: 100vw;
   height: 100dvh;
   min-height: 100dvh;
   border: 0;
   border-radius: 0;
+  background: oklch(0.055 0.012 172);
   box-shadow: none;
 }
 
 .screen-play .combat-viewport canvas {
-  width: 100vw;
-  height: 100dvh;
+  width: min(100vw, 177.7778dvh);
+  height: min(100dvh, 56.25vw);
 }
 
 .screen-play .combat-hints {
@@ -49,6 +52,55 @@
   padding: 6px 12px;
   border-color: oklch(0.5 0.05 74 / .65);
   background: oklch(0.15 0.02 165 / .94);
+}
+
+.combat-hud-collapsed .screen-play .masthead {
+  display: none;
+}
+
+.immersion-controls {
+  position: fixed;
+  z-index: 58;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  display: flex;
+  gap: 6px;
+}
+
+.immersion-controls button {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid oklch(0.56 0.07 76 / .74);
+  border-radius: 2px;
+  color: var(--gold-soft);
+  background: oklch(0.14 0.022 167 / .94);
+  box-shadow: 0 6px 18px oklch(0.04 0.01 165 / .52), inset 0 0 0 1px oklch(0.25 0.035 75 / .58);
+  cursor: pointer;
+}
+
+.immersion-controls button:hover:not(:disabled),
+.immersion-controls button:focus-visible {
+  border-color: var(--gold);
+  color: var(--gold-ink);
+  background: var(--gold);
+}
+
+.immersion-controls button:disabled {
+  cursor: not-allowed;
+  opacity: .42;
+}
+
+.touch-ult-control,
+.mobile-orientation-note {
+  display: none;
+}
+
+.combat-console:fullscreen {
+  width: 100vw;
+  height: 100dvh;
+  background: oklch(0.055 0.012 172);
 }
 
 .battlefield-curtain {
@@ -1450,12 +1502,78 @@ kbd {
 @media (max-width: 980px) {
   .screen-play .combat-strip {
     right: 12px;
+    left: 12px;
     top: 58px;
   }
 
   .screen-play .masthead {
     top: 8px;
     right: 8px;
+  }
+}
+
+@media (pointer: coarse) {
+  .touch-ult-control {
+    position: fixed;
+    z-index: 62;
+    right: max(18px, env(safe-area-inset-right));
+    bottom: max(18px, env(safe-area-inset-bottom));
+    width: 72px;
+    height: 72px;
+    display: grid;
+    place-content: center;
+    border: 2px solid oklch(0.75 0.11 78 / .82);
+    border-radius: 50%;
+    color: var(--text-faint);
+    background: oklch(0.14 0.025 166 / .9);
+    box-shadow: 0 0 0 5px oklch(0.12 0.025 166 / .72), 0 8px 28px oklch(0.04 0.01 165 / .62);
+    font: inherit;
+    line-height: 1.05;
+    touch-action: manipulation;
+  }
+
+  .touch-ult-control strong {
+    font-family: "STKaiti", "KaiTi", serif;
+    font-size: 18px;
+  }
+
+  .touch-ult-control span {
+    margin-top: 3px;
+    font-size: 9px;
+    letter-spacing: .14em;
+  }
+
+  .touch-ult-control.is-ready {
+    color: var(--gold-ink);
+    background: var(--gold);
+    box-shadow: 0 0 0 5px oklch(0.76 0.12 79 / .2), 0 0 30px oklch(0.74 0.12 78 / .38);
+  }
+
+  .touch-ult-control:disabled {
+    opacity: .72;
+  }
+
+  .combat-hints {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+  .mobile-orientation-note {
+    position: fixed;
+    z-index: 65;
+    top: max(64px, calc(env(safe-area-inset-top) + 54px));
+    left: 50%;
+    display: block;
+    margin: 0;
+    border: 1px solid oklch(0.58 0.07 76 / .65);
+    padding: 7px 11px;
+    color: var(--gold-soft);
+    background: oklch(0.12 0.02 167 / .9);
+    font-size: 10px;
+    letter-spacing: .08em;
+    pointer-events: none;
+    transform: translateX(-50%);
   }
 }
 

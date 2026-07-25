@@ -93,6 +93,7 @@ vi.mock('../game/engineRuntime', () => ({
 describe('GameCanvasAdvanced boot flow', () => {
   const props = { config: gameConfigFixture, hero: heroFixture, audio: null }
   beforeEach(() => {
+    window.localStorage.clear()
     start.mockClear()
     destroy.mockClear()
     togglePause.mockClear()
@@ -107,6 +108,21 @@ describe('GameCanvasAdvanced boot flow', () => {
 
     expect(await screen.findByText('王荣荣 已出阵')).toBeInTheDocument()
     expect(start).toHaveBeenCalledOnce()
+  })
+
+  it('collapses and restores the complete combat HUD without hiding immersion controls', async () => {
+    render(<GameCanvasAdvanced {...props} />)
+
+    expect(await screen.findByText('王荣荣 已出阵')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '收起顶部面板' }))
+
+    expect(screen.queryByText('王荣荣 已出阵')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '展开顶部面板' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '进入全屏' })).toBeInTheDocument()
+    expect(window.localStorage.getItem('queyue-hud-collapsed')).toBe('true')
+
+    fireEvent.click(screen.getByRole('button', { name: '展开顶部面板' }))
+    expect(screen.getByText('王荣荣 已出阵')).toBeInTheDocument()
   })
 
   it('keeps every legacy HUD placeholder behind the battlefield curtain until the first real frame is ready', () => {

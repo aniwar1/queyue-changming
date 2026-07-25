@@ -70,6 +70,8 @@ export function runtimeMonsterFromRow(row: Record<string, any>): RuntimeMonster 
     rageProjectileCount: Math.max(projectileCount, Number(meta.rage_projectile_count ?? meta.stationary_projectile_count ?? projectileCount)),
     projectileSpeed: Math.max(1, Number(meta.projectile_speed ?? 5.4)),
     projectileRadius: Math.max(2, Number(meta.projectile_radius ?? 5)),
+    projectileForm: meta.projectile_form === 'sword_wave' || meta.projectile_form === 'magic_wave' ? meta.projectile_form : 'orb',
+    projectilePierce: Math.max(0, Math.floor(Number(meta.projectile_pierce ?? 0))),
     rangedAnchorX: Math.max(300, Math.min(1000, Number(meta.ranged_anchor_x ?? 760))),
     shootCadence: Math.max(0, Number(meta.shoot_cadence ?? 0)),
     rageShootCadence: Math.max(0, Number(meta.rage_shoot_cadence ?? 0)),
@@ -92,6 +94,21 @@ export function runtimeStageFromRow(row: Record<string, any>): RuntimeStage {
       }
     }).filter((wave: { bossIds: string[] }) => wave.bossIds.length > 0)
     : []
+  const epilogueMeta = jsonObject(meta.epilogue)
+  const epiloguePanels = Array.isArray(epilogueMeta.panels)
+    ? epilogueMeta.panels.map((panel: unknown) => {
+      const value = jsonObject(panel)
+      return {
+        order: Math.max(1, Number(value.order ?? 1)),
+        chapter: String(value.chapter ?? ''),
+        title: String(value.title ?? ''),
+        copy: String(value.copy ?? ''),
+        assetId: String(value.asset_id ?? ''),
+        scene: String(value.scene ?? ''),
+      }
+    }).filter((panel: { title: string; copy: string; assetId: string }) => panel.title && panel.copy && panel.assetId)
+      .sort((a: { order: number }, b: { order: number }) => a.order - b.order)
+    : []
   return {
     id: Number(row.stage_id),
     name: row.stage_name,
@@ -103,6 +120,12 @@ export function runtimeStageFromRow(row: Record<string, any>): RuntimeStage {
     speedScale: Number(meta.speed_scale ?? 1),
     damageScale: Math.max(0, Number(meta.damage_scale ?? 1)),
     bossWaves,
+    ...(epiloguePanels.length ? {
+      epilogue: {
+        version: String(epilogueMeta.version ?? ''),
+        panels: epiloguePanels,
+      },
+    } : {}),
     final: meta.final === true,
   }
 }
@@ -190,7 +213,7 @@ export async function loadGameConfig(): Promise<GameConfig> {
   const counts = { skills: skills.length, stages: stages.length, minions: monsters.filter((m) => m.kind === 'minion').length, bosses: monsters.filter((m) => m.kind === 'boss').length, attackModes: attackModes.length, ultimateForms: ultimateForms.length, heroes: heroes.length, partners: partners.length, audioCues: audioCues.length }
   assertCompleteGameConfig(counts)
 
-  return { version: 'queyue-epilogue-comic-v15-20260725', skills, monsters, stages, attackModes, ultimateForms, heroes, partners, audioCues }
+  return { version: 'queyue-mobile-five-boss-v16-20260725', skills, monsters, stages, attackModes, ultimateForms, heroes, partners, audioCues }
 }
 
 export function assertCompleteGameConfig(counts: { skills: number; stages: number; minions: number; bosses: number; attackModes: number; ultimateForms: number; heroes: number; partners: number; audioCues: number }): void {

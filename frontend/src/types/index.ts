@@ -37,10 +37,13 @@ export interface RuntimeMonster {
   rageProjectileCount: number
   projectileSpeed: number
   projectileRadius: number
+  projectileForm: 'orb' | 'sword_wave' | 'magic_wave'
+  projectilePierce: number
   rangedAnchorX: number
   shootCadence: number
   rageShootCadence: number
   radialBurstEvery: number
+  behavior?: 'march' | 'teleport' | 'erratic' | 'ranged' | 'charge'
 }
 
 export interface RuntimeStage {
@@ -60,6 +63,17 @@ export interface RuntimeStage {
     damageScale: number
     sizeScale: number
   }>
+  epilogue?: {
+    version: string
+    panels: Array<{
+      order: number
+      chapter: string
+      title: string
+      copy: string
+      assetId: string
+      scene: string
+    }>
+  }
   final: boolean
 }
 
@@ -108,6 +122,7 @@ export interface RuntimePartner {
   accent: string
   damageMul: number
   cadenceMul: number
+  element?: 'metal' | 'wood' | 'water' | 'fire' | 'earth'
 }
 
 export interface RuntimeAudioCue {

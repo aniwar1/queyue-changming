@@ -264,6 +264,7 @@ interface Enemy extends MonsterDef {
   uid: number; x: number; y: number; maxHp: number; hitFlash: number; slow: number; stun: number; burn: number
   behavior: EnemyBehavior; elite: boolean; affixes: EliteAffixId[]; scaleMul: number; resilience: number; damageTakenMul: number
   shootCd: number; teleportCd: number; dashCd: number; motionPhase: number; projectileCount: number; projectileSpeed: number; projectileRadius: number
+  projectileForm: 'orb' | 'sword_wave' | 'magic_wave'; projectilePierce: number
   stationaryProjectileCount: number; rageProjectileCount: number; rangedAnchorX: number; shootCadence: number; rageShootCadence: number
   radialBurstEvery: number; volleyIndex: number
   regen: number; revives: number; splits: number; cloneCd: number; phaseCycle: boolean; deflectChance: number; siegeMul: number
@@ -274,7 +275,10 @@ interface Bolt {
   x: number; y: number; vx: number; vy: number; baseVx: number; baseVy: number; r: number; dmg: number; pierce: number
   chain: number; splash: number; knockback: number; kind: BoltKind; form: number; age: number; phase: number; hitIds: Set<number>; queryStamp?: number
 }
-interface EnemyBolt { x: number; y: number; vx: number; vy: number; r: number; dmg: number; age: number; color: string; ownerUid: number }
+interface EnemyBolt {
+  x: number; y: number; vx: number; vy: number; r: number; dmg: number; age: number; color: string; ownerUid: number
+  form?: 'orb' | 'sword_wave' | 'magic_wave'; pierce?: number
+}
 interface UltimateSword {
   x: number; y: number; vx: number; vy: number; angle: number; age: number; delay: number; targetUid: number; dmg: number; color: string
   speed: number; size: number; pierce: number; splash: number; chain: number; freeze: number; burn: number
@@ -298,6 +302,7 @@ const PAL = {
   jade: 'rgb(89, 188, 170)', wing: 'rgb(112, 194, 150)', danger: 'rgb(190, 72, 57)', hp: 'rgb(113, 181, 111)',
   rage: 'rgb(245, 45, 48)', rageCore: 'rgb(255, 173, 72)', hostileBolt: 'rgb(241, 89, 61)', elite: 'rgb(239, 198, 90)',
 } as const
+const MAX_WINGMEN = 8
 
 const SHIELD = new Set(['iron_guard', 'stone_bruiser', 'shield_gnoll', 'mirror_knight', 'abyss_colossus'])
 const ARCHER = new Set(['storm_scout', 'sun_archer', 'war_drummer'])
@@ -612,6 +617,9 @@ export class QueyueGame {
   snapshot(): GameSnapshot {
     const bosses = this.enemies.filter((enemy) => enemy.kind === 'boss' && enemy.hp > 0)
     const leadBoss = bosses.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]
+    const bossHp = bosses.reduce((total, enemy) => total + Math.max(0, enemy.hp), 0)
+    const bossMaxHp = bosses.reduce((total, enemy) => total + enemy.maxHp, 0)
+    const multiBoss = bosses.length > 1
     const attackMode = this.attackModes.get(this.stats.attackForm)
     const ultimateForm = this.ultimateForms.get(this.stats.ultForm)
     const attackLevel = this.attackFormLevels.get(this.stats.attackForm) ?? 1
@@ -628,10 +636,11 @@ export class QueyueGame {
       barrierHp: Math.max(0, Math.ceil(this.barrierHp)), barrierMax: Math.max(0, Math.ceil(this.barrierMax)),
       barrierActive: this.barrierHp > 0, wingmen: this.wingmen.length, spiritLevel: this.spiritLevel,
       partnerNames: this.wingmen.map((wing) => wing.partner.name), partnerElements: this.wingmen.map((wing) => companionElement(wing.partner)), bossAlive: bosses.length,
-      bossRaging: bosses.some((enemy) => enemy.raging), bossId: leadBoss?.id ?? '', bossName: leadBoss?.name ?? '',
-      bossGlyph: leadBoss?.glyph ?? '', bossAccent: leadBoss?.accent ?? PAL.gold,
-      bossFormName: leadBoss ? bossFormName(leadBoss.id, leadBoss.visualForm) : '',
-      bossHpFrac: leadBoss ? Math.max(0, leadBoss.hp / leadBoss.maxHp) : 0,
+      bossRaging: bosses.some((enemy) => enemy.raging), bossId: leadBoss?.id ?? '',
+      bossName: multiBoss ? `五首领同阵 · ${bosses.length}存活` : leadBoss?.name ?? '',
+      bossGlyph: multiBoss ? '阵' : leadBoss?.glyph ?? '', bossAccent: leadBoss?.accent ?? PAL.gold,
+      bossFormName: multiBoss && leadBoss ? `当前受创 · ${leadBoss.name}` : leadBoss ? bossFormName(leadBoss.id, leadBoss.visualForm) : '',
+      bossHpFrac: bossMaxHp > 0 ? Math.max(0, bossHp / bossMaxHp) : 0,
       eliteAlive: this.enemies.filter((enemy) => enemy.elite && enemy.hp > 0).length,
       attackFormName, attackFormLevel: attackLevel, attackFormNext: this.attackUpgradeText(this.stats.attackForm, attackLevel + 1),
       ultimateFormName, ultimateFormLevel: ultimateLevel,
@@ -780,7 +789,7 @@ export class QueyueGame {
       const y = templates.length === 1 ? 360 : LANE_TOP + 66 + index * ((LANE_BOTTOM - LANE_TOP - 132) / Math.max(1, templates.length - 1))
       this.enemies.push(this.makeEnemy(template, y, undefined, wave))
     })
-    this.pushCallout(wave.label ?? (templates.length > 1 ? '双首领压阵' : templates[0]?.name ?? '首领'), PAL.gold)
+    this.pushCallout(wave.label ?? (templates.length > 2 ? `${templates.length}首领共阵` : templates.length > 1 ? '双首领压阵' : templates[0]?.name ?? '首领'), PAL.gold)
   }
   private baseBehavior(template: MonsterDef): EnemyBehavior {
     if (template.behavior) return template.behavior
@@ -828,6 +837,7 @@ export class QueyueGame {
       stationaryProjectileCount: Math.max(1, template.stationaryProjectileCount ?? template.projectileCount ?? 1),
       rageProjectileCount: Math.max(1, template.rageProjectileCount ?? template.stationaryProjectileCount ?? template.projectileCount ?? 1),
       projectileSpeed: Math.max(1, template.projectileSpeed ?? 5.4), projectileRadius: Math.max(2, template.projectileRadius ?? 5),
+      projectileForm: template.projectileForm ?? 'orb', projectilePierce: Math.max(0, Math.floor(template.projectilePierce ?? 0)),
       rangedAnchorX: Math.max(300, Math.min(1000, template.rangedAnchorX ?? 760)),
       shootCadence: Math.max(0, template.shootCadence ?? 0), rageShootCadence: Math.max(0, template.rageShootCadence ?? 0),
       radialBurstEvery: Math.max(0, Math.floor(template.radialBurstEvery ?? 0)), volleyIndex: 0,
@@ -933,7 +943,7 @@ export class QueyueGame {
     const addsPet = keys.has('addWingman')
     const upgradesPet = petUpgradeKeys.some((key) => keys.has(key))
     if (this.wingmen.length === 0 && upgradesPet && !addsPet) return false
-    if (this.wingmen.length >= 8 && addsPet && !upgradesPet) return false
+    if (this.wingmen.length >= MAX_WINGMEN && addsPet) return false
     return true
   }
   private pickMilestoneChoice(track: 'projectile' | 'ultimate' | 'wingman'): SkillDef {
@@ -1229,7 +1239,7 @@ export class QueyueGame {
   }
   private addWingmen(count: number): void {
     if (count > 0) this.spiritLevel = Math.max(1, this.spiritLevel)
-    const target = Math.min(8, this.wingmen.length + count)
+    const target = Math.min(MAX_WINGMEN, this.wingmen.length + count)
     while (this.wingmen.length < target) {
       const used = new Set(this.wingmen.map((wing) => wing.partner.id))
       const desiredElement = this.preferredCompanionElement ?? COMPANION_ELEMENTS[this.wingmen.length % COMPANION_ELEMENTS.length]
@@ -1550,7 +1560,8 @@ export class QueyueGame {
       const spread = count === 1 ? 0 : -halfSpread + halfSpread * 2 * index / (count - 1); const angle = baseAngle + spread
       const speed = enemy.projectileSpeed * (enemy.raging ? 1.32 : 1); const damage = Math.max(projectileDamageFloor, enemy.dmg * damageScale * enemy.siegeMul * (enemy.raging ? enemy.rageDamageMul : 1))
       this.enemyBolts.push({ x: enemy.x - enemy.r, y: enemy.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-        r: enemy.projectileRadius, dmg: damage, age: 0, color: enemy.raging ? PAL.rage : enemy.affixes.includes('scorching') ? PAL.rageCore : PAL.hostileBolt, ownerUid: enemy.uid })
+        r: enemy.projectileRadius, dmg: damage, age: 0, color: enemy.raging ? PAL.rage : enemy.affixes.includes('scorching') ? PAL.rageCore : PAL.hostileBolt,
+        ownerUid: enemy.uid, form: enemy.projectileForm, pierce: enemy.projectilePierce })
     }
     if (!anchored || enemy.radialBurstEvery <= 0 || enemy.volleyIndex % enemy.radialBurstEvery !== 0) return
     const ringCount = Math.max(12, Math.min(20, count + 5))
@@ -1559,7 +1570,8 @@ export class QueyueGame {
       const speed = enemy.projectileSpeed * (enemy.raging ? 1.18 : .94)
       const damage = Math.max(projectileDamageFloor, enemy.dmg * .18 * enemy.siegeMul * (enemy.raging ? enemy.rageDamageMul : 1))
       this.enemyBolts.push({ x: enemy.x, y: enemy.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-        r: Math.max(3, enemy.projectileRadius - 1), dmg: damage, age: 0, color: enemy.raging ? PAL.rageCore : enemy.accent, ownerUid: enemy.uid })
+        r: Math.max(3, enemy.projectileRadius - 1), dmg: damage, age: 0, color: enemy.raging ? PAL.rageCore : enemy.accent,
+        ownerUid: enemy.uid, form: enemy.projectileForm, pierce: enemy.projectilePierce })
     }
     this.pushRing({ x: enemy.x, y: enemy.y, r: 0, max: 76, life: 0, color: enemy.raging ? PAL.rage : enemy.accent })
   }
@@ -1586,6 +1598,7 @@ export class QueyueGame {
         if (counter.pierce > 0) counter.pierce--
         else cancelledHero.add(counter)
         this.burst(hostile.x, hostile.y, PAL.gold, 8)
+        if (!this.consumeHostileProjectileLayer(hostile)) live.push(hostile)
         continue
       }
       if (this.barrierUnlocked && this.barrierHp > 0 && hostile.x - hostile.r <= BARRIER_X + 8) { this.barrierHp -= hostile.dmg; this.burst(hostile.x, hostile.y, PAL.jade, 7); if (this.barrierHp <= 0) this.breakBarrier(); continue }
@@ -1598,6 +1611,12 @@ export class QueyueGame {
     }
     if (cancelledHero.size) this.bolts = this.bolts.filter((bolt) => !cancelledHero.has(bolt)); this.enemyBolts = live
     this.previousLaserGuardEnd = laserSweep?.currentEnd ?? null
+  }
+  private consumeHostileProjectileLayer(hostile: EnemyBolt): boolean {
+    const pierce = Math.max(0, Math.floor(hostile.pierce ?? 0))
+    if (pierce <= 0) return true
+    hostile.pierce = pierce - 1
+    return false
   }
   private currentLaserSweep(): LaserSweep | null {
     if (this.status !== 'playing' || !this.firing || this.stats.attackForm !== 8) {
@@ -1691,16 +1710,17 @@ export class QueyueGame {
       nearestDistanceSq = distanceSq; nearestIndex = index
     }
     if (nearestIndex < 0) return false
-    const [cancelled] = this.enemyBolts.splice(nearestIndex, 1)
-    this.pushTrace({ points: [position, { x: cancelled.x, y: cancelled.y }], life: 0, max: 10, width: element === 'earth' ? 5 : 3, color: partner.accent })
-    this.burst(cancelled.x, cancelled.y, partner.accent, element === 'fire' ? 12 : 7)
+    const struck = this.enemyBolts[nearestIndex]
+    if (this.consumeHostileProjectileLayer(struck)) this.enemyBolts.splice(nearestIndex, 1)
+    this.pushTrace({ points: [position, { x: struck.x, y: struck.y }], life: 0, max: 10, width: element === 'earth' ? 5 : 3, color: partner.accent })
+    this.burst(struck.x, struck.y, partner.accent, element === 'fire' ? 12 : 7)
     if (element === 'wood') this.crystalHp = Math.min(this.crystalMax, this.crystalHp + .18)
-    if (element === 'water') for (const enemy of this.enemies) if (enemy.hp > 0 && this.withinRadius(enemy.x, enemy.y, cancelled.x, cancelled.y, 82)) enemy.slow = Math.max(enemy.slow, 34)
-    if (element === 'fire') for (const enemy of this.enemies) if (enemy.hp > 0 && this.withinRadius(enemy.x, enemy.y, cancelled.x, cancelled.y, 64)) this.damageEnemy(enemy, this.stats.wingmanDamage * .32, partner.accent, false)
+    if (element === 'water') for (const enemy of this.enemies) if (enemy.hp > 0 && this.withinRadius(enemy.x, enemy.y, struck.x, struck.y, 82)) enemy.slow = Math.max(enemy.slow, 34)
+    if (element === 'fire') for (const enemy of this.enemies) if (enemy.hp > 0 && this.withinRadius(enemy.x, enemy.y, struck.x, struck.y, 64)) this.damageEnemy(enemy, this.stats.wingmanDamage * .32, partner.accent, false)
     if (element === 'earth') {
       for (let index = this.enemyBolts.length - 1; index >= 0; index--) {
         const bolt = this.enemyBolts[index]
-        if (this.withinRadius(bolt.x, bolt.y, cancelled.x, cancelled.y, 34)) this.enemyBolts.splice(index, 1)
+        if (bolt !== struck && this.withinRadius(bolt.x, bolt.y, struck.x, struck.y, 34) && this.consumeHostileProjectileLayer(bolt)) this.enemyBolts.splice(index, 1)
       }
     }
     return true
@@ -2229,9 +2249,36 @@ export class QueyueGame {
     const c = this.ctx
     for (const bolt of this.enemyBolts) {
       const angle = Math.atan2(bolt.vy, bolt.vx); c.save(); c.translate(bolt.x, bolt.y); c.rotate(angle)
-      c.strokeStyle = bolt.color; c.globalAlpha = .24; c.lineWidth = Math.max(7, bolt.r + 5)
-      c.beginPath(); c.moveTo(-bolt.r * 3.2, 0); c.lineTo(bolt.r, 0); c.stroke(); c.globalAlpha = 1; c.lineWidth = Math.max(2, bolt.r * .62); c.stroke(); c.fillStyle = PAL.rageCore
-      c.beginPath(); c.arc(bolt.r * .35, 0, bolt.r * .62, 0, Math.PI * 2); c.fill(); c.restore()
+      if (bolt.form === 'sword_wave') {
+        const length = bolt.r * 5.8; const height = bolt.r * 1.7
+        c.globalAlpha = .2; c.fillStyle = bolt.color; c.beginPath(); c.moveTo(-length * .48, 0)
+        c.quadraticCurveTo(0, -height * 1.65, length * .55, 0); c.quadraticCurveTo(0, height * .72, -length * .48, 0); c.fill()
+        c.globalAlpha = .92; c.strokeStyle = bolt.color; c.lineWidth = Math.max(3, bolt.r * .32); c.beginPath(); c.moveTo(-length * .42, 0)
+        c.quadraticCurveTo(0, -height, length * .52, 0); c.quadraticCurveTo(0, height * .36, -length * .42, 0); c.stroke()
+        c.strokeStyle = PAL.paper; c.lineWidth = Math.max(1.5, bolt.r * .12); c.beginPath(); c.moveTo(-length * .34, -1)
+        c.quadraticCurveTo(0, -height * .65, length * .47, 0); c.stroke()
+      } else if (bolt.form === 'magic_wave') {
+        const length = bolt.r * 4.8; const height = bolt.r * 2.15
+        c.globalAlpha = .18; c.fillStyle = bolt.color; c.beginPath(); c.moveTo(-length * .55, -height * .25)
+        c.quadraticCurveTo(-length * .06, -height * 1.2, length * .56, 0)
+        c.quadraticCurveTo(-length * .08, height * 1.2, -length * .55, height * .25)
+        c.quadraticCurveTo(-length * .2, 0, -length * .55, -height * .25); c.fill()
+        c.globalAlpha = .9; c.strokeStyle = bolt.color; c.lineWidth = Math.max(3, bolt.r * .3); c.beginPath()
+        c.moveTo(-length * .48, -height * .16); c.quadraticCurveTo(0, -height, length * .52, 0)
+        c.quadraticCurveTo(0, height, -length * .48, height * .16); c.stroke()
+        c.strokeStyle = PAL.rageCore; c.lineWidth = Math.max(1.5, bolt.r * .13); c.beginPath()
+        c.arc(-length * .05, 0, bolt.r * .72, -.9, .9); c.stroke()
+      } else {
+        c.strokeStyle = bolt.color; c.globalAlpha = .24; c.lineWidth = Math.max(7, bolt.r + 5)
+        c.beginPath(); c.moveTo(-bolt.r * 3.2, 0); c.lineTo(bolt.r, 0); c.stroke(); c.globalAlpha = 1; c.lineWidth = Math.max(2, bolt.r * .62); c.stroke(); c.fillStyle = PAL.rageCore
+        c.beginPath(); c.arc(bolt.r * .35, 0, bolt.r * .62, 0, Math.PI * 2); c.fill()
+      }
+      const layers = Math.max(0, Math.floor(bolt.pierce ?? 0))
+      if (layers > 0) {
+        c.globalAlpha = .9; c.fillStyle = PAL.gold
+        for (let index = 0; index < layers; index++) c.fillRect(-bolt.r * 1.4 + index * 6, bolt.r * 1.35, 4, 2)
+      }
+      c.restore()
     }
   }
   private drawUltimateSwords(): void {

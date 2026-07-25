@@ -21,11 +21,13 @@ describe('game config completeness', () => {
       meta: {
         visual_form: 'venom_archdemon', projectile_count: 3, stationary_projectile_count: 9,
         rage_projectile_count: 13, projectile_speed: 6.2, projectile_radius: 6,
+        projectile_form: 'magic_wave', projectile_pierce: 3,
         ranged_anchor_x: 640, shoot_cadence: 36, rage_shoot_cadence: 24, radial_burst_every: 3,
       },
     })
     expect(boss).toMatchObject({
       visualForm: 'venom_archdemon', projectileCount: 3, stationaryProjectileCount: 9,
+      projectileForm: 'magic_wave', projectilePierce: 3,
       rageProjectileCount: 13, rangedAnchorX: 640, shootCadence: 36,
       rageShootCadence: 24, radialBurstEvery: 3, behavior: 'ranged',
     })
@@ -47,6 +49,13 @@ describe('game config completeness', () => {
           { boss_ids: ['crimson_overlord'], label: '前锋', hp_scale: .48, damage_scale: .7, size_scale: .8 },
           { boss_ids: ['moon_tyrant'], label: '终极首领', hp_scale: 1.1, damage_scale: 1.05, size_scale: 1.2 },
         ],
+        epilogue: {
+          version: 'queyue-epilogue-comic-v15-20260725',
+          panels: [
+            { order: 2, chapter: '终章之二', title: '孤烽复明', copy: '烽火再明。', asset_id: 'epilogue-02', scene: 'beacon' },
+            { order: 1, chapter: '终章之一', title: '长夜裂晓', copy: '长夜将晓。', asset_id: 'epilogue-01', scene: 'strike' },
+          ],
+        },
         final: false,
       },
     })).toMatchObject({
@@ -60,6 +69,13 @@ describe('game config completeness', () => {
         { bossIds: ['crimson_overlord'], label: '前锋', hpScale: .48, damageScale: .7, sizeScale: .8 },
         { bossIds: ['moon_tyrant'], label: '终极首领', hpScale: 1.1, damageScale: 1.05, sizeScale: 1.2 },
       ],
+      epilogue: {
+        version: 'queyue-epilogue-comic-v15-20260725',
+        panels: [
+          { order: 1, chapter: '终章之一', title: '长夜裂晓', copy: '长夜将晓。', assetId: 'epilogue-01', scene: 'strike' },
+          { order: 2, chapter: '终章之二', title: '孤烽复明', copy: '烽火再明。', assetId: 'epilogue-02', scene: 'beacon' },
+        ],
+      },
       final: false,
     })
   })

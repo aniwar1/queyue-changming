@@ -30,6 +30,8 @@ export interface RuntimeMonster {
   rageProjectileCount: number
   projectileSpeed: number
   projectileRadius: number
+  projectileForm: 'orb' | 'sword_wave' | 'magic_wave'
+  projectilePierce: number
   rangedAnchorX: number
   shootCadence: number
   rageShootCadence: number
@@ -54,6 +56,17 @@ export interface RuntimeStage {
     damageScale: number
     sizeScale: number
   }>
+  epilogue?: {
+    version: string
+    panels: Array<{
+      order: number
+      chapter: string
+      title: string
+      copy: string
+      assetId: string
+      scene: string
+    }>
+  }
   final: boolean
 }
 

@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { Crown, Flame, Pause, Play, UserRound, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { ChevronDown, ChevronUp, Crown, Flame, Maximize2, Minimize2, Pause, Play, UserRound, X } from 'lucide-react'
 import { QueyueGame, type GameSnapshot } from '../game/engineRuntime'
 import type { GameAudio } from '../game/audio'
 import type { CompanionElement, GameConfig, HeroDef } from '../game/runtimeConfig'
@@ -12,38 +12,35 @@ import '../advanced.css'
 type BootState = 'booting' | 'ready' | 'error'
 const ELEMENT_LABELS: Record<CompanionElement, string> = { metal: '金', wood: '木', water: '水', fire: '火', earth: '土' }
 const ELEMENTS = Object.keys(ELEMENT_LABELS) as CompanionElement[]
-const EPILOGUE_PANELS = [
-  {
+const EPILOGUE_ART: Record<string, { image: string; alt: string }> = {
+  'epilogue-queyue-01-dawnstrike-v2': {
     image: epilogueDawnstrike,
     alt: '王荣荣挥起月刃，沈曜与裴凌霄合力斩断蚀月魔君最后的黑影',
-    chapter: '终章之一',
-    title: '长夜裂晓',
-    copy: '月刃横空，机锋照夜，剑光斩断最后一缕魔息。天还未亮，云海深处却已有晨色回答。',
   },
-  {
+  'epilogue-queyue-02-beacon-rekindled-v2': {
     image: epilogueBeaconRekindled,
     alt: '三名守烽人围在残破阵心旁，共同重新点亮却月烽火',
-    chapter: '终章之二',
-    title: '孤烽复明',
-    copy: '三双染尘的手，把破碎的月轮重新合拢。孤烽穿云而起，替一城灯火接回失落的天光。',
   },
-  {
+  'epilogue-queyue-03-homecoming-v2': {
     image: epilogueHomecoming,
     alt: '却月城门在晨光中重开，孩童提灯迎接归来的三名守烽人',
-    chapter: '终章之三',
-    title: '万灯候归',
-    copy: '城门无鼓，只有一盏小灯递到归人手中。长桥两侧，万家灯火次第醒来，照见他们终于走回人间。',
   },
-  {
+  'epilogue-queyue-04-vigil-v2': {
     image: epilogueVigil,
     alt: '王荣荣、沈曜与裴凌霄立在重修的城墙上，守望月幕下的万家灯火',
-    chapter: '终章之四',
-    title: '此夜长明',
-    copy: '月会西沉，烽火也会老去。可只要仍有人立在光前，长夜便永远少不了一轮将明的月。',
   },
-] as const
+}
+
+interface VictoryPanel {
+  image: string
+  alt: string
+  chapter: string
+  title: string
+  copy: string
+}
 
 export default function GameCanvasAdvanced({ config, hero, audio }: { config: GameConfig; hero: HeroDef; audio: GameAudio | null }) {
+  const consoleRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const gameRef = useRef<QueyueGame | null>(null)
   const [snap, setSnap] = useState<GameSnapshot | null>(null)
@@ -51,6 +48,20 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
   const [bootError, setBootError] = useState('')
   const [retryKey, setRetryKey] = useState(0)
   const [showAttributes, setShowAttributes] = useState(false)
+  const [hudCollapsed, setHudCollapsed] = useState(() => {
+    if (typeof window === 'undefined') return false
+    const saved = window.localStorage.getItem('queyue-hud-collapsed')
+    if (saved !== null) return saved === 'true'
+    return window.matchMedia?.('(pointer: coarse)').matches && window.innerWidth <= 900
+  })
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const epiloguePanels = useMemo<VictoryPanel[]>(() => {
+    const epilogue = config.stages.find((stage) => stage.final)?.epilogue
+    return (epilogue?.panels ?? []).flatMap((panel) => {
+      const art = EPILOGUE_ART[panel.assetId]
+      return art ? [{ ...art, chapter: panel.chapter, title: panel.title, copy: panel.copy }] : []
+    })
+  }, [config.stages])
 
   useLayoutEffect(() => {
     if (!canvasRef.current) return
@@ -82,6 +93,28 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
     if (snap?.status === 'paused' || snap?.status === 'choosing' || snap?.status === 'victory' || snap?.status === 'gameover') setShowAttributes(false)
   }, [snap?.status])
 
+  useEffect(() => {
+    window.localStorage.setItem('queyue-hud-collapsed', String(hudCollapsed))
+    document.body.classList.toggle('combat-hud-collapsed', hudCollapsed)
+    return () => document.body.classList.remove('combat-hud-collapsed')
+  }, [hudCollapsed])
+
+  useEffect(() => {
+    const updateFullscreen = () => setIsFullscreen(document.fullscreenElement === consoleRef.current)
+    document.addEventListener('fullscreenchange', updateFullscreen)
+    return () => document.removeEventListener('fullscreenchange', updateFullscreen)
+  }, [])
+
+  const toggleFullscreen = async () => {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen?.()
+      return
+    }
+    await consoleRef.current?.requestFullscreen?.()
+    const orientation = screen.orientation as ScreenOrientation & { lock?: (value: 'landscape') => Promise<void> }
+    await orientation?.lock?.('landscape').catch(() => undefined)
+  }
+
   const hp = snap?.crystalHp ?? 100
   const hpMax = snap?.crystalMax ?? 100
   const hpFrac = Math.max(0, Math.min(1, hp / hpMax))
@@ -95,8 +128,8 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
   const bossPresent = (snap?.bossAlive ?? 0) > 0
 
   return (
-    <section className={`combat-console combat-${bootState}`}>
-      {bootState === 'ready' && <header className="combat-strip">
+    <section ref={consoleRef} className={`combat-console combat-${bootState} ${hudCollapsed ? 'is-hud-collapsed' : ''}`}>
+      {bootState === 'ready' && !hudCollapsed && <header className="combat-strip">
         <div className={`boot-status boot-${bootState}`} role="status" aria-live="polite">
           <span className="boot-dot" aria-hidden="true" />
           {hero.name} 已出阵
@@ -161,8 +194,45 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
         </div>
       </header>}
 
+      {bootState === 'ready' && (
+        <nav className="immersion-controls" aria-label="沉浸模式控制">
+          <button
+            type="button"
+            onClick={() => setHudCollapsed((collapsed) => !collapsed)}
+            aria-label={hudCollapsed ? '展开顶部面板' : '收起顶部面板'}
+            aria-expanded={!hudCollapsed}
+            title={hudCollapsed ? '展开顶部面板' : '收起顶部面板'}
+          >
+            {hudCollapsed ? <ChevronDown size={18} aria-hidden="true" /> : <ChevronUp size={18} aria-hidden="true" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => void toggleFullscreen()}
+            aria-label={isFullscreen ? '退出全屏' : '进入全屏'}
+            title={isFullscreen ? '退出全屏' : '进入全屏'}
+          >
+            {isFullscreen ? <Minimize2 size={17} aria-hidden="true" /> : <Maximize2 size={17} aria-hidden="true" />}
+          </button>
+        </nav>
+      )}
+
       <div className="stage combat-viewport">
         <canvas ref={canvasRef} aria-label={`${hero.name}的却月战场`} />
+        {bootState === 'ready' && (
+          <>
+            <button
+              type="button"
+              className={`touch-ult-control ${ultReady ? 'is-ready' : ''}`}
+              onClick={() => gameRef.current?.castUltimate()}
+              disabled={!ultReady}
+              aria-label="触控释放大招"
+            >
+              <strong>{ultReady ? '神通' : Math.ceil((1 - (snap?.ultFrac ?? 0)) * 8)}</strong>
+              <span>{ultReady ? '释放' : '蓄势'}</span>
+            </button>
+            <p className="mobile-orientation-note">横屏游玩，战场更完整</p>
+          </>
+        )}
         {bootState !== 'ready' && (
           <div className={`battlefield-curtain is-${bootState}`} role="status" aria-live="polite" data-testid="battlefield-curtain">
             <span className="curtain-moon" aria-hidden="true">月</span>
@@ -291,7 +361,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
             </div>
           </div>
         )}
-        {bootState === 'ready' && snap?.status === 'victory' && <VictoryCinematic snap={snap} onRestart={() => gameRef.current?.restart()} />}
+        {bootState === 'ready' && snap?.status === 'victory' && <VictoryCinematic snap={snap} panels={epiloguePanels} onRestart={() => gameRef.current?.restart()} />}
         {bootState === 'ready' && snap?.status === 'gameover' && (
           <div className="veil">
             <div className="panel">
@@ -305,17 +375,16 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
           </div>
         )}
       </div>
-      {bootState === 'ready' && <footer className="combat-hints" aria-label="操作提示">
-        <span><kbd>按住</kbd> 连续攻击</span><span><kbd>R / 空格</kbd> 释放大招</span><span><kbd>P / Esc</kbd> 暂停</span><span><kbd>每 3 级</kbd> 月华分流</span>
+      {bootState === 'ready' && !hudCollapsed && <footer className="combat-hints" aria-label="操作提示">
+        <span><kbd>按住 / 触控</kbd> 连续攻击</span><span><kbd>R / 空格</kbd> 释放大招</span><span><kbd>P / Esc</kbd> 暂停</span><span><kbd>每 3 级</kbd> 月华分流</span>
       </footer>}
     </section>
   )
 }
 
-function VictoryCinematic({ snap, onRestart }: { snap: GameSnapshot; onRestart: () => void }) {
+function VictoryCinematic({ snap, panels, onRestart }: { snap: GameSnapshot; panels: VictoryPanel[]; onRestart: () => void }) {
   const [phase, setPhase] = useState<'intro' | 'comic' | 'summary'>('intro')
   const [panelIndex, setPanelIndex] = useState(0)
-  const panels = EPILOGUE_PANELS
 
   useEffect(() => {
     const timer = window.setTimeout(() => setPhase('comic'), 5200)
