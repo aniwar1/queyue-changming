@@ -847,6 +847,91 @@ describe('data-driven attack forms', () => {
     }
   })
 
+  it('retires a piercing void strike after its only boss target has already been hit', () => {
+    const game = createGame() as any
+    const boss = game.makeEnemy(monster({ id: 'solo-boss', kind: 'boss', hp: 10_000, r: 28 }), 300)
+    boss.x = 500
+    boss.y = 300
+    game.enemies = [boss]
+    game.stats.ultForm = 6
+    game.aimX = boss.x
+    game.aimY = boss.y
+    game.castUltimate()
+    const strike = game.ultimateSwords[0]
+    game.ultimateSwords = [strike]
+    strike.x = boss.x
+    strike.y = boss.y
+    strike.vx = 0
+    strike.vy = 0
+    strike.delay = 0
+    strike.age = 1
+
+    game.updateUltimateSwords()
+
+    expect(strike.hitIds.has(boss.uid)).toBe(true)
+    expect(game.ultimateSwords).toHaveLength(0)
+  })
+
+  it('retires homing strikes when their designated boss dies before contact', () => {
+    const game = createGame() as any
+    const boss = game.makeEnemy(monster({ id: 'fallen-boss', kind: 'boss', hp: 10_000, r: 28 }), 300)
+    game.enemies = [boss]
+    game.stats.ultForm = 6
+    game.castUltimate()
+    expect(game.ultimateSwords.every((strike: { targetUid: number }) => strike.targetUid === boss.uid)).toBe(true)
+    boss.hp = 0
+    for (const strike of game.ultimateSwords) strike.delay = 0
+
+    game.updateUltimateSwords()
+
+    expect(game.ultimateSwords).toHaveLength(0)
+  })
+
+  it('expires every ultimate form within its bounded active lifetime', () => {
+    const game = createGame() as any
+    game.enemies = []
+    for (let form = 0; form < 10; form++) {
+      game.stats.ultForm = form
+      game.ultTimer = 0
+      game.ultimateSwords = []
+      game.castUltimate()
+      expect(game.ultimateSwords.length, `ultimate form ${form} spawned`).toBeGreaterThan(0)
+      for (let frame = 0; frame < 180; frame++) game.updateUltimateSwords()
+      expect(game.ultimateSwords, `ultimate form ${form} expired`).toHaveLength(0)
+    }
+  })
+
+  it('clears combat projectiles when a stage or run ends', () => {
+    const game = createGame() as any
+    game.bolts = [{ x: 500, y: 300 }]
+    game.enemyBolts = [{ x: 500, y: 300 }]
+    game.ultimateSwords = [{ x: 500, y: 300 }]
+
+    game.clearStage()
+
+    expect(game.bolts).toHaveLength(0)
+    expect(game.enemyBolts).toHaveLength(0)
+    expect(game.ultimateSwords).toHaveLength(0)
+  })
+
+  it('does not restore a previously processed hostile projectile after a lethal hit', () => {
+    const game = createGame() as any
+    game.crystalHp = 1
+    game.bolts = [{ x: 500, y: 300 }]
+    game.ultimateSwords = [{ x: 500, y: 300 }]
+    game.enemyBolts = [
+      { x: 500, y: 300, vx: 0, vy: 0, r: 4, dmg: 1, age: 0, color: 'rgb(200,40,40)', ownerUid: 1 },
+      { x: 76, y: 360, vx: 0, vy: 0, r: 7, dmg: 10, age: 0, color: 'rgb(200,40,40)', ownerUid: 2 },
+    ]
+
+    game.updateEnemyBolts()
+
+    expect(game.status).toBe('gameover')
+    expect(game.bolts).toHaveLength(0)
+    expect(game.enemyBolts).toHaveLength(0)
+    expect(game.ultimateSwords).toHaveLength(0)
+  })
+
   it('spends sword-qi pierce on hostile projectiles before consuming the sword qi', () => {
     const game = createGame() as any
     game.bolts = [{ x: 500, y: 300, vx: 0, vy: 0, baseVx: 0, baseVy: 0, r: 24, dmg: 10, pierce: 3, chain: 0, splash: 0, knockback: 0, kind: 'skill', form: 2, age: 0, phase: 0, hitIds: new Set() }]

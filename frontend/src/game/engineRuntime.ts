@@ -278,7 +278,7 @@ interface EnemyBolt { x: number; y: number; vx: number; vy: number; r: number; d
 interface UltimateSword {
   x: number; y: number; vx: number; vy: number; angle: number; age: number; delay: number; targetUid: number; dmg: number; color: string
   speed: number; size: number; pierce: number; splash: number; chain: number; freeze: number; burn: number
-  visual: UltimateVisual; homing: boolean; hitIds: Set<number>
+  visual: UltimateVisual; homing: boolean; fallbackX: number; fallbackY: number; hitIds: Set<number>
 }
 interface UltimateProfile {
   count: number; damageMul: number; speed: number; size: number; delayStep: number
@@ -879,14 +879,22 @@ export class QueyueGame {
     }
   }
   private clearStage(): void {
+    this.clearCombatProjectiles()
     this.score += Math.round(this.stage.id * 600 * this.stats.scoreGain); this.gainXp(64 + this.stage.id * 18)
-    this.enemyBolts = []
     const lateRepair = this.level >= Math.max(2, this.stats.lateGrowthStart) ? this.stats.lateStageClearRepair : 0
     const repair = this.crystalMax * Math.max(0, this.stats.stageClearRepair + lateRepair)
     this.crystalHp = Math.min(this.crystalMax, this.crystalHp + repair)
     const next = this.stageIndex + 1
     if (next >= this.config.stages.length) { this.win(); return }
     this.stageIndex = next; this.stage = this.config.stages[next]; this.stagePhase = 'break'; this.stageTimer = 150; this.emit()
+  }
+  private clearCombatProjectiles(): void {
+    this.bolts = []
+    this.enemyBolts = []
+    this.ultimateSwords = []
+    this.previousLaserGuardEnd = null
+    this.boltGrid.clear()
+    this.boltCandidates.length = 0
   }
 
   private gainXp(amount: number): void { this.xp += amount * this.stats.xpGain; if (this.status === 'playing' && this.xp >= this.nextXp) this.levelUp() }
@@ -1375,7 +1383,7 @@ export class QueyueGame {
         dmg: this.ultimateStrikeDamage(profile, targets.length) * damageScale, color,
         speed: profile.speed, size: profile.size, pierce: profile.pierce, splash: profile.splash, chain: profile.chain,
         freeze: profile.freeze, burn: profile.burn + (this.stats.ultForm === 5 ? this.stats.burn : 0),
-        visual: profile.visual, homing: profile.homing, hitIds: new Set() })
+        visual: profile.visual, homing: profile.homing, fallbackX: this.aimX, fallbackY: this.aimY, hitIds: new Set() })
     }
     this.pushCallout(form?.name ? `${form.name} · Lv.${level}` : `万剑归宗 · Lv.${level}`, color)
     this.burst(HERO.x, HERO.y, color, 36); this.emit()
@@ -1417,10 +1425,12 @@ export class QueyueGame {
     for (const sword of this.ultimateSwords) {
       sword.age++
       if (sword.age <= sword.delay) { live.push(sword); continue }
+      if (sword.age - sword.delay >= 150) continue
       const indexedTarget = sword.homing ? enemiesByUid.get(sword.targetUid) : undefined
       const target = sword.homing ? (indexedTarget && !sword.hitIds.has(indexedTarget.uid) ? indexedTarget : this.findTarget(sword.x, sword.y, WIDTH * 1.5, sword.hitIds)) : null
+      if (sword.homing && !target && sword.targetUid >= 0) continue
       if (sword.homing) {
-        const targetX = target?.x ?? this.aimX; const targetY = target?.y ?? this.aimY
+        const targetX = target?.x ?? sword.fallbackX; const targetY = target?.y ?? sword.fallbackY
         const angle = Math.atan2(targetY - sword.y, targetX - sword.x); const speed = (13.5 + Math.min(5, (sword.age - sword.delay) * .12)) * sword.speed
         sword.vx = sword.vx * .72 + Math.cos(angle) * speed * .28; sword.vy = sword.vy * .72 + Math.sin(angle) * speed * .28
       }
@@ -1443,10 +1453,15 @@ export class QueyueGame {
         const force = this.stats.ultKnockback * (1 - hitTarget.resilience)
         hitTarget.x += Math.cos(sword.angle) * force; hitTarget.y += Math.sin(sword.angle) * force
         this.pushTrace({ points: [{ x: sword.x - sword.vx * 2.5, y: sword.y - sword.vy * 2.5 }, { x: sword.x, y: sword.y }], life: 0, max: 8, width: 3 * sword.size, color: sword.color })
-        if (sword.pierce-- <= 0) continue
-        sword.targetUid = -1
+        if (sword.pierce <= 0) continue
+        sword.pierce--
+        if (sword.homing) {
+          const followUp = this.findTarget(sword.x, sword.y, WIDTH * 1.5, sword.hitIds)
+          if (!followUp) continue
+          sword.targetUid = followUp.uid
+        }
       }
-      if (sword.age < 150 && sword.x > -70 && sword.x < WIDTH + 70 && sword.y > -70 && sword.y < HEIGHT + 70) live.push(sword)
+      if (sword.x > -70 && sword.x < WIDTH + 70 && sword.y > -70 && sword.y < HEIGHT + 70) live.push(sword)
     }
     this.ultimateSwords = live; this.resolveDeaths()
   }
@@ -1456,12 +1471,22 @@ export class QueyueGame {
     this.tick++; this.updateEffects(); if (this.heroAttackFrames > 0) this.heroAttackFrames--
     if (this.status !== 'playing') return
     this.playFrames++; if (this.ultTimer > 0) this.ultTimer--; this.updateBarrier(); this.updateStage()
+    if (this.status !== 'playing') return
     if (this.fireTimer > 0) this.fireTimer--
     if (this.firing && this.fireTimer <= 0) { this.fireAttack(); this.fireTimer = this.fireCd() }
     if (--this.autoTimer <= 0) { this.autoAttack(); this.autoTimer = Math.max(9, Math.round(40 * this.stats.autoCdMul)) }
     this.updateWingmen(); this.updateUltimateSwords()
-    for (let index = 0, count = this.enemies.length; index < count; index++) this.updateEnemy(this.enemies[index])
-    this.resolveDeaths(); this.updateBolts(); this.updateEnemyBolts(); if (this.playFrames % 20 === 0) this.emit()
+    if (this.status !== 'playing') return
+    for (let index = 0, count = this.enemies.length; index < count; index++) {
+      this.updateEnemy(this.enemies[index])
+      if (this.status !== 'playing') return
+    }
+    this.resolveDeaths()
+    if (this.status !== 'playing') return
+    this.updateBolts()
+    if (this.status !== 'playing') return
+    this.updateEnemyBolts()
+    if (this.status === 'playing' && this.playFrames % 20 === 0) this.emit()
   }
   private updateEnemy(enemy: Enemy): void {
     if (enemy.hitFlash > 0) enemy.hitFlash--; if (enemy.slow > 0) enemy.slow--; if (enemy.stun > 0) enemy.stun--
@@ -1566,7 +1591,7 @@ export class QueyueGame {
       if (this.barrierUnlocked && this.barrierHp > 0 && hostile.x - hostile.r <= BARRIER_X + 8) { this.barrierHp -= hostile.dmg; this.burst(hostile.x, hostile.y, PAL.jade, 7); if (this.barrierHp <= 0) this.breakBarrier(); continue }
       if (this.circlesOverlap(hostile.x, hostile.y, hostile.r, BASE.x, BASE.y, BASE.r)) {
         this.crystalHp -= hostile.dmg * (1 - this.stats.damageReduction); this.burst(hostile.x, hostile.y, PAL.danger, 10)
-        if (this.crystalHp <= 0) { this.crystalHp = 0; this.gameOver() }
+        if (this.crystalHp <= 0) { this.crystalHp = 0; this.gameOver(); return }
         continue
       }
       if (hostile.age < 220 && hostile.x > -40 && hostile.x < WIDTH + 40 && hostile.y > -40 && hostile.y < HEIGHT + 40) live.push(hostile)
@@ -1809,8 +1834,8 @@ export class QueyueGame {
     enemy.x = BARRIER_X + 8 + enemy.r; this.barrierHp -= Math.max(1.5, enemy.dmg * 0.22); this.damageEnemy(enemy, this.barrierThorns + enemy.dmg * 0.2, PAL.jade, false); if (this.barrierSlow > 0) enemy.slow = Math.max(enemy.slow, this.barrierSlow); if (this.barrierHp <= 0) this.breakBarrier(); return true
   }
   private breakBarrier(): void { this.barrierHp = 0; this.barrierCooldown = this.barrierCooldownBase; this.barrierTimer = 0; this.audio?.play('shield_break'); this.burst(BARRIER_X, BASE.y, PAL.jade, 34) }
-  private gameOver(): void { this.status = 'gameover'; this.firing = false; this.burst(BASE.x, BASE.y, PAL.jade, 60); this.emit() }
-  private win(): void { this.status = 'victory'; this.firing = false; this.score += 8000; this.pushCallout('却月长明', PAL.gold); this.emit() }
+  private gameOver(): void { this.status = 'gameover'; this.firing = false; this.clearCombatProjectiles(); this.burst(BASE.x, BASE.y, PAL.jade, 60); this.emit() }
+  private win(): void { this.status = 'victory'; this.firing = false; this.clearCombatProjectiles(); this.score += 8000; this.pushCallout('却月长明', PAL.gold); this.emit() }
 
   private updateEffects(): void {
     let live = 0
