@@ -3,14 +3,45 @@ import { Crown, Flame, Pause, Play, UserRound, X } from 'lucide-react'
 import { QueyueGame, type GameSnapshot } from '../game/engineRuntime'
 import type { GameAudio } from '../game/audio'
 import type { CompanionElement, GameConfig, HeroDef } from '../game/runtimeConfig'
-import epilogueDemonFalls from '../assets/epilogue-queyue-01-demon-falls-v1.png'
-import epilogueLanternsReturn from '../assets/epilogue-queyue-02-lanterns-return-v1.png'
-import epilogueVigilContinues from '../assets/epilogue-queyue-03-vigil-continues-v1.png'
+import epilogueDawnstrike from '../assets/epilogue-queyue-01-dawnstrike-v2.png'
+import epilogueBeaconRekindled from '../assets/epilogue-queyue-02-beacon-rekindled-v2.png'
+import epilogueHomecoming from '../assets/epilogue-queyue-03-homecoming-v2.png'
+import epilogueVigil from '../assets/epilogue-queyue-04-vigil-v2.png'
 import '../advanced.css'
 
 type BootState = 'booting' | 'ready' | 'error'
 const ELEMENT_LABELS: Record<CompanionElement, string> = { metal: '金', wood: '木', water: '水', fire: '火', earth: '土' }
 const ELEMENTS = Object.keys(ELEMENT_LABELS) as CompanionElement[]
+const EPILOGUE_PANELS = [
+  {
+    image: epilogueDawnstrike,
+    alt: '王荣荣挥起月刃，沈曜与裴凌霄合力斩断蚀月魔君最后的黑影',
+    chapter: '终章之一',
+    title: '长夜裂晓',
+    copy: '月刃横空，机锋照夜，剑光斩断最后一缕魔息。天还未亮，云海深处却已有晨色回答。',
+  },
+  {
+    image: epilogueBeaconRekindled,
+    alt: '三名守烽人围在残破阵心旁，共同重新点亮却月烽火',
+    chapter: '终章之二',
+    title: '孤烽复明',
+    copy: '三双染尘的手，把破碎的月轮重新合拢。孤烽穿云而起，替一城灯火接回失落的天光。',
+  },
+  {
+    image: epilogueHomecoming,
+    alt: '却月城门在晨光中重开，孩童提灯迎接归来的三名守烽人',
+    chapter: '终章之三',
+    title: '万灯候归',
+    copy: '城门无鼓，只有一盏小灯递到归人手中。长桥两侧，万家灯火次第醒来，照见他们终于走回人间。',
+  },
+  {
+    image: epilogueVigil,
+    alt: '王荣荣、沈曜与裴凌霄立在重修的城墙上，守望月幕下的万家灯火',
+    chapter: '终章之四',
+    title: '此夜长明',
+    copy: '月会西沉，烽火也会老去。可只要仍有人立在光前，长夜便永远少不了一轮将明的月。',
+  },
+] as const
 
 export default function GameCanvasAdvanced({ config, hero, audio }: { config: GameConfig; hero: HeroDef; audio: GameAudio | null }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -284,29 +315,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
 function VictoryCinematic({ snap, onRestart }: { snap: GameSnapshot; onRestart: () => void }) {
   const [phase, setPhase] = useState<'intro' | 'comic' | 'summary'>('intro')
   const [panelIndex, setPanelIndex] = useState(0)
-  const panels = [
-    {
-      image: epilogueDemonFalls,
-      alt: '蚀月魔君坠下云海，三名守烽人立在残崖上遥望却月城',
-      chapter: '终章之一',
-      title: '月蚀西坠',
-      copy: '魔君坠入云海，天边却仍无曙色。守烽人没有欢呼——长夜尚欠人间一盏灯。',
-    },
-    {
-      image: epilogueLanternsReturn,
-      alt: '却月城门重开，百姓复燃万家灯火，三名守烽人踏过断桥归来',
-      chapter: '终章之二',
-      title: '万灯照归途',
-      copy: '城门无鼓，只有灯火一盏接一盏醒来。断桥彼端，归人踏着微明，走回他们守住的人间。',
-    },
-    {
-      image: epilogueVigilContinues,
-      alt: '三名守烽人在月灯旁休憩，远望灯火通明的却月城与愈合的月幕',
-      chapter: '终章之三',
-      title: '长明在人间',
-      copy: '最后一道月痕合拢时，三人把兵刃放在手边。所谓长明，从不是没有黑夜，而是总有人守在光前。',
-    },
-  ] as const
+  const panels = EPILOGUE_PANELS
 
   useEffect(() => {
     const timer = window.setTimeout(() => setPhase('comic'), 5200)
@@ -372,7 +381,7 @@ function VictoryCinematic({ snap, onRestart }: { snap: GameSnapshot; onRestart: 
         </section>
         <div className="victory-summary">
           <div className="victory-summary-art" aria-hidden="true">
-            <img src={epilogueLanternsReturn} alt="" />
+            <img src={epilogueHomecoming} alt="" />
             <span>却月守成</span>
           </div>
           <section className="victory-ledger" aria-label="通关战绩">

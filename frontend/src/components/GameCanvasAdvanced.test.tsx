@@ -241,7 +241,7 @@ describe('GameCanvasAdvanced boot flow', () => {
     expect(screen.getByText('獓')).toBeInTheDocument()
   })
 
-  it('plays a three-panel illustrated epilogue before showing the final score', async () => {
+  it('plays a four-panel illustrated epilogue before showing the final score', async () => {
     Object.assign(snapshot, { status: 'victory', score: 18600, kills: 142, seconds: 300, level: 12 })
 
     render(<GameCanvasAdvanced {...props} />)
@@ -249,15 +249,18 @@ describe('GameCanvasAdvanced boot flow', () => {
     expect(screen.getByLabelText('十关通关动画')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '进入终章' }))
 
-    expect(screen.getByLabelText('通关漫画，第 1 幕，共 3 幕')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: /蚀月魔君坠下云海/ })).toBeInTheDocument()
-    expect(screen.getByText('月蚀西坠')).toBeInTheDocument()
+    expect(screen.getByLabelText('通关漫画，第 1 幕，共 4 幕')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /王荣荣挥起月刃/ })).toBeInTheDocument()
+    expect(screen.getByText('长夜裂晓')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '下一幕' }))
-    expect(screen.getByRole('img', { name: /却月城门重开/ })).toBeInTheDocument()
-    expect(screen.getByText('万灯照归途')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /共同重新点亮却月烽火/ })).toBeInTheDocument()
+    expect(screen.getByText('孤烽复明')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '下一幕' }))
-    expect(screen.getByRole('img', { name: /三名守烽人在月灯旁休憩/ })).toBeInTheDocument()
-    expect(screen.getByText('长明在人间')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /孩童提灯迎接/ })).toBeInTheDocument()
+    expect(screen.getByText('万灯候归')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '下一幕' }))
+    expect(screen.getByRole('img', { name: /立在重修的城墙上/ })).toBeInTheDocument()
+    expect(screen.getByText('此夜长明')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '合卷' }))
 
     expect(await screen.findByText('却月长明')).toBeInTheDocument()
