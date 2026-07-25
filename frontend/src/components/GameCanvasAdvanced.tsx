@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Crown, Flame, Pause, Play, UserRound, X } from 'lucide-react'
-import { QueyueGame, type GameSnapshot } from '../game/enginePhaser'
+import { QueyueGame, type GameSnapshot } from '../game/engineRuntime'
 import type { GameAudio } from '../game/audio'
-import type { GameConfig, HeroDef } from '../game/runtimeConfig'
+import type { CompanionElement, GameConfig, HeroDef } from '../game/runtimeConfig'
 import epilogueDemonFalls from '../assets/epilogue-queyue-01-demon-falls-v1.png'
 import epilogueLanternsReturn from '../assets/epilogue-queyue-02-lanterns-return-v1.png'
 import epilogueVigilContinues from '../assets/epilogue-queyue-03-vigil-continues-v1.png'
 import '../advanced.css'
 
 type BootState = 'booting' | 'ready' | 'error'
+const ELEMENT_LABELS: Record<CompanionElement, string> = { metal: '金', wood: '木', water: '水', fire: '火', earth: '土' }
+const ELEMENTS = Object.keys(ELEMENT_LABELS) as CompanionElement[]
 
 export default function GameCanvasAdvanced({ config, hero, audio }: { config: GameConfig; hero: HeroDef; audio: GameAudio | null }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -19,16 +21,21 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
   const [retryKey, setRetryKey] = useState(0)
   const [showAttributes, setShowAttributes] = useState(false)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!canvasRef.current) return
     setBootState('booting')
     setBootError('')
+    setSnap(null)
     try {
-      const game = new QueyueGame(canvasRef.current, { onState: setSnap }, { config, hero, audio })
+      const game = new QueyueGame(canvasRef.current, {
+        onState: setSnap,
+        onReady: (readySnapshot) => {
+          setSnap(readySnapshot)
+          setBootState('ready')
+        },
+      }, { config, hero, audio })
       gameRef.current = game
-      setSnap(game.snapshot())
       game.start()
-      setBootState('ready')
       return () => {
         game.destroy()
         if (gameRef.current === game) gameRef.current = null
@@ -57,14 +64,11 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
   const bossPresent = (snap?.bossAlive ?? 0) > 0
 
   return (
-    <section className="combat-console">
-      <header className="combat-strip">
+    <section className={`combat-console combat-${bootState}`}>
+      {bootState === 'ready' && <header className="combat-strip">
         <div className={`boot-status boot-${bootState}`} role="status" aria-live="polite">
           <span className="boot-dot" aria-hidden="true" />
-          {bootState === 'booting' && '正在加载战场'}
-          {bootState === 'ready' && `${hero.name} 已出阵`}
-          {bootState === 'error' && `战场未就绪：${bootError}`}
-          {bootState === 'error' && <button type="button" className="boot-retry" onClick={() => setRetryKey((key) => key + 1)}>重新加载</button>}
+          {hero.name} 已出阵
         </div>
         <div className="combat-score">
           <span>第 {snap?.stage ?? 1} 关 · {snap?.stagePhase ?? '准备'}</span>
@@ -83,8 +87,14 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
           <span className="asset-projectile">弹道 · {snap?.attackFormName ?? '初式'} Lv.{snap?.attackFormLevel ?? 1}</span>
           <span className="asset-ultimate">大招 · {snap?.ultimateFormName ?? '归宗'} Lv.{snap?.ultimateFormLevel ?? 1}</span>
           <div className={`spirit-roster ${spiritNames.length ? 'is-awake' : ''}`} title={spiritNames.join('、')}>
-            <SpiritSigil count={spiritNames.length} />
-            <span><small>{spiritNames.length ? `灵宠 Lv.${snap?.spiritLevel ?? 1}` : '灵宠'}</small><b>{spiritNames[0] ? `${spiritNames[0]}${spiritNames.length > 1 ? ` 等${spiritNames.length}灵` : ''}` : '契约未启'}</b></span>
+            <SpiritRosterMark count={spiritNames.length} />
+            <span>
+              <small>{spiritNames.length ? `灵契 Lv.${snap?.spiritLevel ?? 1}` : '灵契未启'}</small>
+              <b>{spiritNames[0] ? `${spiritNames[0]}${spiritNames.length > 1 ? ` · 另${spiritNames.length - 1}位` : ''}` : '待月华相召'}</b>
+            </span>
+            <div className="spirit-elements" aria-label={`五行灵宠：${(snap?.partnerElements ?? []).map((element) => ELEMENT_LABELS[element]).join('、') || '尚未结契'}`}>
+              {ELEMENTS.map((element) => <i key={element} className={`element-${element} ${(snap?.partnerElements ?? []).includes(element) ? 'is-bound' : ''}`}>{ELEMENT_LABELS[element]}</i>)}
+            </div>
           </div>
           <span>距月华分流 {snap?.nextMilestoneIn ?? 2} 级</span>
         </div>
@@ -118,11 +128,28 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
             <span className="ult-copy"><small>{snap?.ultimateFormName ?? '万剑归宗'} Lv.{snap?.ultimateFormLevel ?? 1}</small><b>{ultReady ? '可释放' : '神通蓄势'}</b></span>
           </button>
         </div>
-      </header>
+      </header>}
 
       <div className="stage combat-viewport">
         <canvas ref={canvasRef} aria-label={`${hero.name}的却月战场`} />
-        {showAttributes && (
+        {bootState !== 'ready' && (
+          <div className={`battlefield-curtain is-${bootState}`} role="status" aria-live="polite" data-testid="battlefield-curtain">
+            <span className="curtain-moon" aria-hidden="true">月</span>
+            {bootState === 'booting' ? (
+              <>
+                <strong>山河入阵，月火将明</strong>
+                <small>正在铺开却月战场</small>
+              </>
+            ) : (
+              <>
+                <strong>阵图未能铺开</strong>
+                <small>{bootError}</small>
+                <button type="button" className="boot-retry" onClick={() => setRetryKey((key) => key + 1)}>重新结阵</button>
+              </>
+            )}
+          </div>
+        )}
+        {bootState === 'ready' && showAttributes && (
           <aside id="character-attributes" className="character-sheet" aria-label="人物属性面板">
             <header>
               <div>
@@ -202,7 +229,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
             </footer>
           </aside>
         )}
-        {isPaused && (
+        {bootState === 'ready' && isPaused && (
           <div className="veil pause-veil">
             <div className="panel pause-panel">
               <p className="panel-kicker">却月烽台 · 战局暂止</p>
@@ -217,7 +244,7 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
             </div>
           </div>
         )}
-        {snap?.status === 'choosing' && (
+        {bootState === 'ready' && snap?.status === 'choosing' && (
           <div className="veil">
             <div className="panel skill-panel">
               <p className="panel-kicker">{snap.level % 3 === 0 ? `第 ${snap.level} 级 · 月华分流` : '等级提升'}</p>
@@ -225,16 +252,16 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
               <p className="sub">{snap.level % 3 === 0 ? '剑破长夜，神威荡魔，灵契随行，择一照却月。' : '择一式入阵，令月华更盛。'}</p>
               <div className="skill-options">
                 {snap.choices.map((choice) => (
-                  <button key={choice.id} className={`skill-card skill-${choice.track}`} onClick={() => gameRef.current?.selectSkill(choice.id)}>
-                    <span className="track">{trackLabel(choice.track)}</span><b>{choice.name}</b><span>{choice.desc}</span>
+                  <button key={choice.id} className={`skill-card skill-${choice.track}${choice.element ? ` element-${choice.element}` : ''}`} onClick={() => gameRef.current?.selectSkill(choice.id)}>
+                    <span className="track">{choice.element ? `${ELEMENT_LABELS[choice.element]}行 · 灵宠` : trackLabel(choice.track)}</span><b>{choice.name}</b><span>{choice.desc}</span>
                   </button>
                 ))}
               </div>
             </div>
           </div>
         )}
-        {snap?.status === 'victory' && <VictoryCinematic snap={snap} onRestart={() => gameRef.current?.restart()} />}
-        {snap?.status === 'gameover' && (
+        {bootState === 'ready' && snap?.status === 'victory' && <VictoryCinematic snap={snap} onRestart={() => gameRef.current?.restart()} />}
+        {bootState === 'ready' && snap?.status === 'gameover' && (
           <div className="veil">
             <div className="panel">
               <p className="panel-kicker">本局结束</p>
@@ -247,9 +274,9 @@ export default function GameCanvasAdvanced({ config, hero, audio }: { config: Ga
           </div>
         )}
       </div>
-      <footer className="combat-hints" aria-label="操作提示">
+      {bootState === 'ready' && <footer className="combat-hints" aria-label="操作提示">
         <span><kbd>按住</kbd> 连续攻击</span><span><kbd>R / 空格</kbd> 释放大招</span><span><kbd>P / Esc</kbd> 暂停</span><span><kbd>每 3 级</kbd> 月华分流</span>
-      </footer>
+      </footer>}
     </section>
   )
 }
@@ -385,14 +412,16 @@ function formatPercent(value: number): string {
   return `${value.toLocaleString(undefined, { maximumFractionDigits: 1 })}%`
 }
 
-function SpiritSigil({ count }: { count: number }) {
+function SpiritRosterMark({ count }: { count: number }) {
   return (
-    <svg className="spirit-sigil" viewBox="0 0 44 44" aria-hidden="true">
-      <path className="sigil-shell" d="M22 2 35 8l7 14-7 14-13 6-13-6L2 22 9 8Z" />
-      <path className="sigil-ears" d="m13 18 2-9 7 6 7-6 2 9-3 11-6 5-6-5Z" />
-      <path className="sigil-face" d="m17 22 3 2m7-2-3 2m-5 5 3 2 3-2" />
-      <path className="sigil-tail" d="M31 29c7 0 8 6 3 8" />
-      {count > 0 && <text x="35" y="13">{count}</text>}
+    <svg className="spirit-sigil" viewBox="0 0 64 44" aria-hidden="true">
+      <path className="sigil-moon" d="M11 35c10-3 15-13 12-24 8 9 4 24-7 29" />
+      <path className="sigil-banner" d="M25 8h30l-3 14 3 14H25l3-14Z" />
+      <g className="sigil-retinue">
+        <circle cx="35" cy="18" r="3" />
+        <path d="M30 32c1-7 2-10 5-10s5 3 6 10M43 19h7M46.5 16v13" />
+      </g>
+      {count > 0 && <text x="50" y="31">{count}</text>}
     </svg>
   )
 }

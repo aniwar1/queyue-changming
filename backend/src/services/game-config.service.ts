@@ -42,9 +42,15 @@ function effectsOf(metaValue: unknown): RuntimeSkill['effects'] {
     .filter((effect) => effect.key && Number.isFinite(effect.value))
 }
 
+function monsterBehavior(value: unknown): RuntimeMonster['behavior'] | undefined {
+  if (value === 'teleport' || value === 'erratic' || value === 'ranged' || value === 'charge') return value
+  return undefined
+}
+
 export function runtimeMonsterFromRow(row: Record<string, any>): RuntimeMonster {
   const meta = jsonObject(row.meta)
   const projectileCount = Math.max(1, Number(meta.projectile_count ?? 1))
+  const behavior = monsterBehavior(row.move_pattern)
   return {
     id: row.monster_code,
     name: row.monster_name,
@@ -68,6 +74,7 @@ export function runtimeMonsterFromRow(row: Record<string, any>): RuntimeMonster 
     shootCadence: Math.max(0, Number(meta.shoot_cadence ?? 0)),
     rageShootCadence: Math.max(0, Number(meta.rage_shoot_cadence ?? 0)),
     radialBurstEvery: Math.max(0, Math.floor(Number(meta.radial_burst_every ?? 0))),
+    ...(behavior ? { behavior } : {}),
   }
 }
 
@@ -104,12 +111,12 @@ export async function loadGameConfig(): Promise<GameConfig> {
   const database = requireDb()
   const [skillRows, monsterRows, stageRows, attackRows, ultimateRows, heroRows, partnerRows, audioRows] = await Promise.all([
     database.query<any>(`SELECT skill_code, skill_name, skill_type, description, meta FROM ${gameTable('game_skills')} WHERE meta->>'active'='true' ORDER BY skill_type, skill_code`),
-    database.query<any>(`SELECT monster_code, monster_name, monster_type, base_hp, size, speed, base_damage, reward_score, meta FROM ${gameTable('game_monsters')} WHERE meta->>'active'='true' ORDER BY monster_type, monster_code`),
+    database.query<any>(`SELECT monster_code, monster_name, monster_type, base_hp, size, speed, base_damage, reward_score, move_pattern, meta FROM ${gameTable('game_monsters')} WHERE meta->>'active'='true' ORDER BY monster_type, monster_code`),
     database.query<any>(`SELECT stage_id, stage_name, spawn_base, meta FROM ${gameTable('game_stages')} WHERE meta->>'active'='true' ORDER BY stage_order, stage_id`),
     database.query<any>(`SELECT mode_id, mode_name, description, mechanic, color, accent, meta FROM ${gameTable('game_attack_modes')} WHERE meta->>'active'='true' ORDER BY sort_order, mode_id`),
     database.query<any>(`SELECT form_id, form_name, short_name, description, color, accent FROM ${gameTable('game_ultimate_forms')} WHERE meta->>'active'='true' ORDER BY sort_order, form_id`),
     database.query<any>(`SELECT hero_code, hero_name, title, attack_kind, attack_name, description, primary_color, accent_color, base_stats, visual_profile FROM ${gameTable('game_heroes')} WHERE meta->>'active'='true' ORDER BY sort_order, hero_code`),
-    database.query<any>(`SELECT partner_code, partner_name, title, glyph, role, attack_style, signature, color, accent, damage_mul, cadence_mul FROM ${gameTable('game_partners')} WHERE meta->>'active'='true' ORDER BY sort_order, partner_code`),
+    database.query<any>(`SELECT partner_code, partner_name, title, glyph, role, attack_style, signature, color, accent, damage_mul, cadence_mul, meta FROM ${gameTable('game_partners')} WHERE meta->>'active'='true' ORDER BY sort_order, partner_code`),
     database.query<any>(`SELECT cue_code, cue_name, cue_type, trigger_event, volume, cooldown_ms, polyphony, synth_profile, music_pattern FROM ${gameTable('game_audio_cues')} WHERE meta->>'active'='true' ORDER BY sort_order, cue_code`),
   ])
 
@@ -151,19 +158,23 @@ export async function loadGameConfig(): Promise<GameConfig> {
     baseStats: jsonObject(row.base_stats),
     visualProfile: jsonObject(row.visual_profile),
   }))
-  const partners: RuntimePartner[] = partnerRows.map((row) => ({
-    id: row.partner_code,
-    name: row.partner_name,
-    title: row.title,
-    glyph: row.glyph,
-    role: row.role,
-    attackStyle: row.attack_style,
-    signature: row.signature,
-    color: row.color,
-    accent: row.accent,
-    damageMul: Number(row.damage_mul),
-    cadenceMul: Number(row.cadence_mul),
-  }))
+  const partners: RuntimePartner[] = partnerRows.map((row) => {
+    const element = String(jsonObject(row.meta).element ?? '')
+    return {
+      id: row.partner_code,
+      name: row.partner_name,
+      title: row.title,
+      glyph: row.glyph,
+      role: row.role,
+      attackStyle: row.attack_style,
+      signature: row.signature,
+      color: row.color,
+      accent: row.accent,
+      damageMul: Number(row.damage_mul),
+      cadenceMul: Number(row.cadence_mul),
+      ...(element === 'metal' || element === 'wood' || element === 'water' || element === 'fire' || element === 'earth' ? { element } : {}),
+    }
+  })
   const audioCues: RuntimeAudioCue[] = audioRows.map((row) => ({
     id: row.cue_code,
     name: row.cue_name,
@@ -179,11 +190,11 @@ export async function loadGameConfig(): Promise<GameConfig> {
   const counts = { skills: skills.length, stages: stages.length, minions: monsters.filter((m) => m.kind === 'minion').length, bosses: monsters.filter((m) => m.kind === 'boss').length, attackModes: attackModes.length, ultimateForms: ultimateForms.length, heroes: heroes.length, partners: partners.length, audioCues: audioCues.length }
   assertCompleteGameConfig(counts)
 
-  return { version: 'moon-beacon-gauntlet-v4-20260724', skills, monsters, stages, attackModes, ultimateForms, heroes, partners, audioCues }
+  return { version: 'queyue-vfx-five-elements-v12-20260725', skills, monsters, stages, attackModes, ultimateForms, heroes, partners, audioCues }
 }
 
 export function assertCompleteGameConfig(counts: { skills: number; stages: number; minions: number; bosses: number; attackModes: number; ultimateForms: number; heroes: number; partners: number; audioCues: number }): void {
-  const expected = { skills: 300, stages: 10, minions: 20, bosses: 6, attackModes: 10, ultimateForms: 10, heroes: 3, partners: 120, audioCues: 13 }
+  const expected = { skills: 315, stages: 10, minions: 20, bosses: 18, attackModes: 10, ultimateForms: 10, heroes: 3, partners: 120, audioCues: 13 }
   const invalid = Object.entries(expected).filter(([key, count]) => counts[key as keyof typeof counts] !== count)
   if (invalid.length) throw new Error(`游戏配置不完整：${invalid.map(([key, count]) => `${key} 应为 ${count}`).join('，')}`)
 }

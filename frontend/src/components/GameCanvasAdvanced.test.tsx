@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import GameCanvasAdvanced from './GameCanvasAdvanced'
-import { QueyueGame } from '../game/enginePhaser'
+import { QueyueGame } from '../game/engineRuntime'
 import { gameConfigFixture, heroFixture } from '../test/gameConfigFixture'
 
 const MockQueyueGame = vi.mocked(QueyueGame)
@@ -24,6 +24,7 @@ const snapshot = {
   wingmen: 0,
   spiritLevel: 0,
   partnerNames: [],
+  partnerElements: [],
   barrierHp: 0,
   barrierMax: 0,
   bossAlive: 0,
@@ -59,12 +60,13 @@ const togglePause = vi.fn()
 const pause = vi.fn()
 const resume = vi.fn()
 
-vi.mock('../game/enginePhaser', () => ({
+vi.mock('../game/engineRuntime', () => ({
   QueyueGame: vi.fn().mockImplementation((_canvas, callbacks) => ({
     snapshot: () => snapshot,
     start: () => {
       start()
       callbacks.onState(snapshot)
+      callbacks.onReady?.(snapshot as any)
     },
     destroy,
     togglePause: () => {
@@ -97,7 +99,7 @@ describe('GameCanvasAdvanced boot flow', () => {
     pause.mockClear()
     resume.mockClear()
     MockQueyueGame.mockClear()
-    Object.assign(snapshot, { level: 1, status: 'playing', choices: [], wingmen: 0, spiritLevel: 0, partnerNames: [], bossAlive: 0, bossRaging: false, bossId: '', bossName: '', bossGlyph: '', bossAccent: '', bossFormName: '', bossHpFrac: 0, eliteAlive: 0 })
+    Object.assign(snapshot, { level: 1, status: 'playing', choices: [], wingmen: 0, spiritLevel: 0, partnerNames: [], partnerElements: [], bossAlive: 0, bossRaging: false, bossId: '', bossName: '', bossGlyph: '', bossAccent: '', bossFormName: '', bossHpFrac: 0, eliteAlive: 0 })
   })
 
   it('confirms that the battlefield is ready after the engine starts', async () => {
@@ -105,6 +107,28 @@ describe('GameCanvasAdvanced boot flow', () => {
 
     expect(await screen.findByText('王荣荣 已出阵')).toBeInTheDocument()
     expect(start).toHaveBeenCalledOnce()
+  })
+
+  it('keeps every legacy HUD placeholder behind the battlefield curtain until the first real frame is ready', () => {
+    MockQueyueGame.mockImplementationOnce((_canvas, callbacks) => ({
+      snapshot: () => snapshot,
+      start,
+      destroy,
+      togglePause,
+      pause,
+      resume,
+      restart: vi.fn(),
+      castUltimate: vi.fn(),
+      selectSkill: vi.fn(),
+      reveal: () => callbacks.onReady?.(snapshot as any),
+    }) as any)
+
+    render(<GameCanvasAdvanced {...props} />)
+
+    expect(screen.getByTestId('battlefield-curtain')).toHaveTextContent('山河入阵，月火将明')
+    expect(screen.queryByText(/弹道 · 初式/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/大招 · 归宗/)).not.toBeInTheDocument()
+    expect(screen.queryByText('契约未启')).not.toBeInTheDocument()
   })
 
   it('replaces the pause shortcut with a complete character sheet and keeps pause inside it', async () => {
@@ -155,8 +179,9 @@ describe('GameCanvasAdvanced boot flow', () => {
 
     render(<GameCanvasAdvanced {...props} />)
 
-    expect(await screen.findByText(/战场未就绪/)).toHaveTextContent('Canvas context unavailable')
-    fireEvent.click(screen.getByRole('button', { name: '重新加载' }))
+    expect(await screen.findByText('阵图未能铺开')).toBeInTheDocument()
+    expect(screen.getByText('Canvas context unavailable')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '重新结阵' }))
     expect(await screen.findByText('王荣荣 已出阵')).toBeInTheDocument()
     expect(MockQueyueGame).toHaveBeenCalledTimes(2)
   })
@@ -173,7 +198,7 @@ describe('GameCanvasAdvanced boot flow', () => {
     })
 
     render(<GameCanvasAdvanced {...props} />)
-    expect((await screen.findAllByText('灵宠')).length).toBeGreaterThanOrEqual(2)
+    expect(await screen.findByText('灵宠')).toBeInTheDocument()
   })
 
   it('explains that milestone choices can strengthen the equipped forms', async () => {
@@ -191,11 +216,12 @@ describe('GameCanvasAdvanced boot flow', () => {
   })
 
   it('shows the shared level inherited by every spirit pet', async () => {
-    Object.assign(snapshot, { wingmen: 2, spiritLevel: 3, partnerNames: ['曜·焰牙', '苏·青鸢'] })
+    Object.assign(snapshot, { wingmen: 2, spiritLevel: 3, partnerNames: ['曜承锋', '苏月弦'], partnerElements: ['metal', 'wood'] })
 
     render(<GameCanvasAdvanced {...props} />)
-    expect(await screen.findByText('灵宠 Lv.3')).toBeInTheDocument()
-    expect(screen.getByText(/等2灵/)).toBeInTheDocument()
+    expect(await screen.findByText('灵契 Lv.3')).toBeInTheDocument()
+    expect(screen.getByText(/另1位/)).toBeInTheDocument()
+    expect(screen.getByLabelText('五行灵宠：金、木')).toBeInTheDocument()
   })
 
   it('changes the boss indicator when health crosses into red rage', async () => {

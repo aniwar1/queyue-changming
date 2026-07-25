@@ -34,6 +34,7 @@ export interface RuntimeMonster {
   shootCadence: number
   rageShootCadence: number
   radialBurstEvery: number
+  behavior?: 'march' | 'teleport' | 'erratic' | 'ranged' | 'charge'
 }
 
 export interface RuntimeStage {
@@ -101,6 +102,7 @@ export interface RuntimePartner {
   accent: string
   damageMul: number
   cadenceMul: number
+  element?: 'metal' | 'wood' | 'water' | 'fire' | 'earth'
 }
 
 export interface RuntimeAudioCue {

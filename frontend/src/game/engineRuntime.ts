@@ -1,8 +1,9 @@
 import type { GameAudio } from './audio'
-import type { BossWaveDef, GameConfig, HeroDef, MonsterDef, PartnerDef, SkillDef, SkillEffectKey, SkillTrack, StageDef } from './runtimeConfig'
+import type { BossWaveDef, CompanionElement, GameConfig, HeroDef, MonsterDef, PartnerDef, SkillDef, SkillEffectKey, SkillTrack, StageDef } from './runtimeConfig'
 import battlefieldArtUrl from '../assets/battlefield-moon-beacon-v3.png'
 import heroAtlasUrl from '../assets/battle-heroes-atlas-v3.png'
 import monsterAtlasUrl from '../assets/battle-monsters-atlas-v2.png'
+import bossAtlasUrl from '../assets/battle-bosses-atlas-v1.webp'
 
 const WIDTH = 1280
 const HEIGHT = 720
@@ -120,12 +121,31 @@ const MONSTER_SPRITE_FRAMES: readonly SpriteFrame[] = [
   { x: 1025, y: 470, width: 506, height: 447 },
 ] as const
 
-function loadCanvasImage(url: string): HTMLImageElement | null {
-  if (typeof Image === 'undefined') return null
-  const image = new Image()
-  image.decoding = 'async'
-  image.src = url
-  return image
+const BOSS_SPRITE_FRAMES: readonly SpriteFrame[] = Array.from({ length: 12 }, (_, index) => ({
+  x: (index % 4) * 362,
+  y: Math.floor(index / 4) * 362,
+  width: 362,
+  height: 362,
+}))
+
+export const GENERATED_BOSS_IDS = [
+  'bronze_executioner',
+  'verdant_root_king',
+  'tide_naga_queen',
+  'magma_lion_lord',
+  'pagoda_colossus',
+  'lantern_bone_monk',
+  'jade_mantis_empress',
+  'crimson_cavalry_lord',
+  'thunder_kirin',
+  'sunken_bell_revenant',
+  'golden_scorpion_sovereign',
+  'eclipse_star_judge',
+] as const
+const BOSS_SPRITE_INDEX = new Map<string, number>(GENERATED_BOSS_IDS.map((id, index) => [id, index]))
+
+export function generatedBossSpriteFrameIndex(id: string): number {
+  return BOSS_SPRITE_INDEX.get(id) ?? -1
 }
 
 function imageReady(image: HTMLImageElement | null): image is HTMLImageElement {
@@ -136,7 +156,7 @@ export type Status = 'playing' | 'paused' | 'choosing' | 'gameover' | 'victory'
 type StagePhase = 'break' | 'minions' | 'boss' | 'final'
 type EnemyKind = 'minion' | 'boss'
 type BoltKind = 'skill' | 'auto' | 'wingman'
-type EnemyBehavior = 'march' | 'teleport' | 'erratic' | 'ranged'
+type EnemyBehavior = 'march' | 'teleport' | 'erratic' | 'ranged' | 'charge'
 export type EliteAffixId =
   | 'unshakable' | 'swift' | 'vital' | 'mirror' | 'tiny' | 'giant' | 'iron' | 'berserk' | 'blinker'
   | 'serpentine' | 'artillery' | 'volley' | 'siege' | 'frostcore' | 'regenerator' | 'phase' | 'reflector'
@@ -185,11 +205,11 @@ export const ELITE_AFFIX_POOL: EliteAffixDef[] = [
   { id: 'scorching', label: '灼弹', color: 'rgb(246, 104, 49)' },
 ]
 
-export interface SkillChoiceView { id: string; track: SkillTrack; name: string; desc: string }
+export interface SkillChoiceView { id: string; track: SkillTrack; name: string; desc: string; element?: CompanionElement }
 export interface GameSnapshot {
   wave: number; stage: number; stageName: string; stagePhase: string; level: number; xp: number; nextXp: number
   choices: SkillChoiceView[]; score: number; kills: number; crystalHp: number; crystalMax: number; ultFrac: number
-  status: Status; seconds: number; barrierHp: number; barrierMax: number; barrierActive: boolean; wingmen: number; spiritLevel: number; partnerNames: string[]; bossAlive: number
+  status: Status; seconds: number; barrierHp: number; barrierMax: number; barrierActive: boolean; wingmen: number; spiritLevel: number; partnerNames: string[]; partnerElements: CompanionElement[]; bossAlive: number
   bossRaging: boolean; bossId: string; bossName: string; bossGlyph: string; bossAccent: string; bossFormName: string; bossHpFrac: number; eliteAlive: number
   attackFormName: string; attackFormLevel: number; attackFormNext: string
   ultimateFormName: string; ultimateFormLevel: number; ultimateFormNext: string; nextMilestoneIn: number
@@ -199,8 +219,36 @@ export interface GameSnapshot {
   attackPower: number; attacksPerSecond: number; pierceCount: number; pierceKind: '穿透' | '传导'
   critChancePercent: number; critDamagePercent: number
 }
-export interface GameCallbacks { onState: (snapshot: GameSnapshot) => void }
+export interface GameCallbacks {
+  onState: (snapshot: GameSnapshot) => void
+  onReady?: (snapshot: GameSnapshot) => void
+}
 export interface GameOptions { config: GameConfig; hero: HeroDef; audio: GameAudio | null }
+
+export type CompanionArchetype = 'skirmisher' | 'ranger' | 'mystic' | 'guardian' | 'support'
+const COMPANION_ELEMENTS: readonly CompanionElement[] = ['metal', 'wood', 'water', 'fire', 'earth']
+
+export function companionArchetype(partner: Pick<PartnerDef, 'role' | 'attackStyle'>): CompanionArchetype {
+  if (partner.role.includes('射')) return 'ranger'
+  if (partner.role.includes('法')) return 'mystic'
+  if (partner.role.includes('坦') || partner.attackStyle === 'guard') return 'guardian'
+  if (partner.role.includes('辅') || partner.role.includes('医')) return 'support'
+  return 'skirmisher'
+}
+
+export function companionElement(partner: Pick<PartnerDef, 'id' | 'element'>): CompanionElement {
+  if (partner.element) return partner.element
+  const family = partner.id.split('_', 1)[0]
+  if (family === 'verdant' || family === 'shadow') return 'wood'
+  if (family === 'tide' || family === 'frost') return 'water'
+  if (family === 'ember' || family === 'storm') return 'fire'
+  if (family === 'dune' || family === 'lunar') return 'earth'
+  return 'metal'
+}
+
+export function companionElementLabel(element: CompanionElement): string {
+  return ({ metal: '金', wood: '木', water: '水', fire: '火', earth: '土' } as const)[element]
+}
 
 interface Enemy extends MonsterDef {
   uid: number; x: number; y: number; maxHp: number; hitFlash: number; slow: number; stun: number; burn: number
@@ -232,7 +280,7 @@ interface Particle { x: number; y: number; vx: number; vy: number; life: number;
 interface Ring { x: number; y: number; r: number; max: number; life: number; color: string }
 interface Trace { points: Array<{ x: number; y: number }>; life: number; max: number; width: number; color: string }
 interface Callout { text: string; life: number; max: number; color: string }
-interface Wingman { cd: number; partner: PartnerDef }
+interface Wingman { cd: number; guardCd: number; partner: PartnerDef }
 
 const PAL = {
   floor1: 'rgb(17, 30, 29)', floor2: 'rgb(9, 19, 19)', lane: 'rgb(28, 45, 40)', edge: 'rgb(119, 99, 59)',
@@ -295,6 +343,21 @@ export function enemySpriteFrameIndex(id: string, visualForm: string, kind: Enem
 }
 
 export function bossFormName(id: string, visualForm: string): string {
+  const generatedForms: Record<string, string> = {
+    bronze_executioner: '铜面断狱相',
+    verdant_root_king: '万根森王相',
+    tide_naga_queen: '沧海蛇后相',
+    magma_lion_lord: '熔鬃炎王相',
+    pagoda_colossus: '镇岳浮屠相',
+    lantern_bone_monk: '引魂灯骨相',
+    jade_mantis_empress: '翠镰虫后相',
+    crimson_cavalry_lord: '赤瞳铁骑相',
+    thunder_kirin: '墨霆麒麟相',
+    sunken_bell_revenant: '沉钟冥将相',
+    golden_scorpion_sovereign: '金翼蝎皇相',
+    eclipse_star_judge: '蚀曜星官相',
+  }
+  if (generatedForms[id]) return generatedForms[id]
   if (id === 'crimson_overlord' || visualForm === 'moon_beast') return '荒角凶兽'
   if (id === 'frost_queen' || visualForm === 'frost_demon_queen') return '霜冠魔后'
   if (id === 'storm_warlord' || visualForm === 'storm_titan') return '雷铠巨灵'
@@ -365,7 +428,12 @@ export class QueyueGame {
   private battlefieldImage: HTMLImageElement | null = null
   private heroAtlasImage: HTMLImageElement | null = null
   private monsterAtlasImage: HTMLImageElement | null = null
+  private bossAtlasImage: HTMLImageElement | null = null
   private raf = 0
+  private started = false
+  private destroyed = false
+  private readyPresented = false
+  private assetsPending = 0
   private config: GameConfig
   private hero: HeroDef
   private audio: GameAudio | null
@@ -422,6 +490,7 @@ export class QueyueGame {
   private attackRouteLocked = false
   private ultimateRouteLocked = false
   private spiritLevel = 0
+  private preferredCompanionElement: CompanionElement | null = null
   private firing = false
   private heroAttackFrames = 0
   private heroAttackAngle = 0
@@ -457,9 +526,10 @@ export class QueyueGame {
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('2D canvas context unavailable')
     this.ctx = ctx
-    this.battlefieldImage = loadCanvasImage(battlefieldArtUrl)
-    this.heroAtlasImage = loadCanvasImage(heroAtlasUrl)
-    this.monsterAtlasImage = loadCanvasImage(monsterAtlasUrl)
+    this.battlefieldImage = this.loadImage(battlefieldArtUrl)
+    this.heroAtlasImage = this.loadImage(heroAtlasUrl)
+    this.monsterAtlasImage = this.loadImage(monsterAtlasUrl)
+    this.bossAtlasImage = this.loadImage(bossAtlasUrl)
     this.resetStats()
     canvas.addEventListener('pointerdown', this.onDown)
     canvas.addEventListener('pointermove', this.onMove)
@@ -469,11 +539,23 @@ export class QueyueGame {
   }
 
   start(): void {
-    const loop = () => { this.update(); this.render(); this.raf = requestAnimationFrame(loop) }
+    if (this.started || this.destroyed) return
+    this.started = true
+    const loop = () => {
+      if (this.destroyed) return
+      if (this.assetsPending === 0 && (typeof document === 'undefined' || !document.hidden)) {
+        this.update()
+        if (this.status !== 'paused') this.render()
+      }
+      this.raf = requestAnimationFrame(loop)
+    }
     this.raf = requestAnimationFrame(loop)
     this.emit()
+    this.presentReady()
   }
   destroy(): void {
+    if (this.destroyed) return
+    this.destroyed = true
     cancelAnimationFrame(this.raf)
     this.audio?.setPaused(false)
     this.canvas.removeEventListener('pointerdown', this.onDown)
@@ -481,6 +563,28 @@ export class QueyueGame {
     window.removeEventListener('pointerup', this.onUp)
     window.removeEventListener('keydown', this.onKey)
     this.canvas.removeEventListener('contextmenu', this.onContext)
+  }
+  private loadImage(url: string): HTMLImageElement | null {
+    if (typeof Image === 'undefined') return null
+    this.assetsPending++
+    const image = new Image()
+    image.decoding = 'async'
+    const settle = () => {
+      image.onload = null
+      image.onerror = null
+      this.assetsPending = Math.max(0, this.assetsPending - 1)
+      this.presentReady()
+    }
+    image.onload = settle
+    image.onerror = settle
+    image.src = url
+    return image
+  }
+  private presentReady(): void {
+    if (!this.started || this.destroyed || this.readyPresented || this.assetsPending > 0) return
+    this.render()
+    this.readyPresented = true
+    this.cb.onReady?.(this.snapshot())
   }
   restart(): void {
     this.audio?.setPaused(false)
@@ -491,7 +595,7 @@ export class QueyueGame {
     this.lastHitSoundTick = -1; this.guardSourceTick = -1; this.guardSourceLength = -1; this.guardSourceEnemies = null; this.guardSources = []
     this.enemyGrid.clear(); this.enemyCandidates.length = 0; this.boltGrid.clear(); this.boltCandidates.length = 0; this.spatialQueryStamp = 0
     this.level = 1; this.xp = 0; this.upgradeCount = 0; this.choices = []; this.acquired.clear(); this.affinity.clear()
-    this.attackRouteLocked = false; this.ultimateRouteLocked = false
+    this.attackRouteLocked = false; this.ultimateRouteLocked = false; this.preferredCompanionElement = null
     this.firing = false; this.heroAttackFrames = 0; this.heroAttackAngle = 0; this.fireTimer = 0; this.autoTimer = 0; this.ultTimer = 0; this.resetStats(); this.emit()
   }
   snapshot(): GameSnapshot {
@@ -511,7 +615,8 @@ export class QueyueGame {
       score: this.score, kills: this.kills, crystalHp: Math.max(0, Math.ceil(this.crystalHp)), crystalMax: this.crystalMax,
       ultFrac: Math.min(1, 1 - this.ultTimer / this.ultCd()), status: this.status, seconds: Math.floor(this.playFrames / 60),
       barrierHp: Math.max(0, Math.ceil(this.barrierHp)), barrierMax: Math.max(0, Math.ceil(this.barrierMax)),
-      barrierActive: this.barrierHp > 0, wingmen: this.wingmen.length, spiritLevel: this.spiritLevel, partnerNames: this.wingmen.map((wing) => this.spiritName(wing.partner)), bossAlive: bosses.length,
+      barrierActive: this.barrierHp > 0, wingmen: this.wingmen.length, spiritLevel: this.spiritLevel,
+      partnerNames: this.wingmen.map((wing) => wing.partner.name), partnerElements: this.wingmen.map((wing) => companionElement(wing.partner)), bossAlive: bosses.length,
       bossRaging: bosses.some((enemy) => enemy.raging), bossId: leadBoss?.id ?? '', bossName: leadBoss?.name ?? '',
       bossGlyph: leadBoss?.glyph ?? '', bossAccent: leadBoss?.accent ?? PAL.gold,
       bossFormName: leadBoss ? bossFormName(leadBoss.id, leadBoss.visualForm) : '',
@@ -521,7 +626,7 @@ export class QueyueGame {
       ultimateFormName, ultimateFormLevel: ultimateLevel,
       ultimateFormNext: this.ultimateUpgradeText(this.stats.ultForm, ultimateLevel + 1), nextMilestoneIn: 3 - this.level % 3 || 3,
       projectileType: attackFormName, projectileDamage: this.combatValue(this.projectileDamage()), projectileLevel: attackLevel,
-      petType: this.wingmen.length ? this.wingmen.map((wing) => this.spiritName(wing.partner)).join('、') : '尚未契约',
+      petType: this.wingmen.length ? this.wingmen.map((wing) => wing.partner.name).join('、') : '尚未契约',
       petDamageMin: this.combatValue(petDamage.min), petDamageMax: this.combatValue(petDamage.max), petLevel: this.spiritLevel,
       ultimateType: ultimateFormName, ultimateDamage: this.combatValue(this.ultimateTotalDamage(ultimateProfile, this.enemies.filter((enemy) => enemy.hp > 0).length)),
       ultimateLevel,
@@ -552,7 +657,9 @@ export class QueyueGame {
     this.acquired.add(skill.id)
     this.affinity.set(skill.track, (this.affinity.get(skill.track) ?? 0) + 1)
     if (skill.effects.some((effect) => effect.key === 'addWingman') || this.hasSpiritUpgrade(skill)) this.advanceSpiritTrack(skill)
-    for (const effect of skill.effects) this.applyEffect(effect.key, effect.value)
+    const elementEffect = skill.effects.find((effect) => effect.key === 'wingmanElement')
+    if (elementEffect) this.applyEffect(elementEffect.key, elementEffect.value)
+    for (const effect of skill.effects) if (effect !== elementEffect) this.applyEffect(effect.key, effect.value)
     if (skill.effects.some((effect) => effect.key === 'attackForm')) this.attackRouteLocked = true
     if (skill.effects.some((effect) => effect.key === 'ultForm')) this.ultimateRouteLocked = true
     this.pushCallout(this.choiceView(skill).name, PAL.gold)
@@ -580,7 +687,7 @@ export class QueyueGame {
     this.attackFormLevels.clear(); this.ultimateFormLevels.clear()
     this.attackFormLevels.set(this.stats.attackForm, 1); this.ultimateFormLevels.set(this.stats.ultForm, 1)
     this.attackRouteLocked = false; this.ultimateRouteLocked = false
-    this.spiritLevel = 0
+    this.spiritLevel = 0; this.preferredCompanionElement = null
     this.nextXp = this.xpRequirement(this.level)
     this.barrierUnlocked = false; this.barrierHp = 0; this.barrierMax = 0; this.barrierTimer = 0; this.barrierDuration = 900
     this.barrierCooldown = 0; this.barrierCooldownBase = 540; this.barrierThorns = 4; this.barrierRegen = 0; this.barrierSlow = 0
@@ -665,6 +772,7 @@ export class QueyueGame {
     this.pushCallout(wave.label ?? (templates.length > 1 ? '双首领压阵' : templates[0]?.name ?? '首领'), PAL.gold)
   }
   private baseBehavior(template: MonsterDef): EnemyBehavior {
+    if (template.behavior) return template.behavior
     if (template.kind === 'boss') {
       if (template.id.includes('queen')) return 'teleport'
       if (template.id.includes('oracle')) return 'ranged'
@@ -698,12 +806,13 @@ export class QueyueGame {
     const hp = Math.ceil(template.hp * scale + this.stage.id * 2 - 1e-9)
     const stageDamageScale = Math.max(0, this.stage.damageScale ?? 1)
     const affixes = template.kind === 'boss' ? [] : forcedAffixes ?? this.rollEliteAffixes()
+    const behavior = this.baseBehavior(template)
     const enemy: Enemy = { ...template, uid: ++this.enemyUid, x: WIDTH + (template.kind === 'boss' ? 80 : 42),
       y: fixedY ?? LANE_TOP + 32 + ((this.tick * 53 + this.enemies.length * 97) % (LANE_BOTTOM - LANE_TOP - 64)),
       hp, maxHp: hp, r: template.r * bossSizeScale, speed: template.speed * this.stage.speedScale,
       dmg: template.dmg * stageDamageScale * bossDamageScale, hitFlash: 0, slow: 0, stun: 0, burn: 0,
-      behavior: this.baseBehavior(template), elite: affixes.length > 0, affixes, scaleMul: 1, resilience: template.kind === 'boss' ? .9 : 0,
-      damageTakenMul: 1, shootCd: 42 + this.enemyUid % 38, teleportCd: 110 + this.enemyUid % 90, dashCd: 0,
+      behavior, elite: affixes.length > 0, affixes, scaleMul: 1, resilience: template.kind === 'boss' ? .9 : 0,
+      damageTakenMul: 1, shootCd: 42 + this.enemyUid % 38, teleportCd: 110 + this.enemyUid % 90, dashCd: behavior === 'charge' ? 54 : 0,
       motionPhase: (this.enemyUid * 1.618) % (Math.PI * 2), projectileCount: Math.max(1, template.projectileCount ?? 1),
       stationaryProjectileCount: Math.max(1, template.stationaryProjectileCount ?? template.projectileCount ?? 1),
       rageProjectileCount: Math.max(1, template.rageProjectileCount ?? template.stationaryProjectileCount ?? template.projectileCount ?? 1),
@@ -866,6 +975,7 @@ export class QueyueGame {
       case 'wingmanRange': this.stats.wingmanRange += value; this.stats.autoRange += value * 0.4; break
       case 'wingmanPierce': this.stats.wingmanPierce += value; break
       case 'wingmanSplash': this.stats.wingmanSplash += value; break
+      case 'wingmanElement': this.preferredCompanionElement = COMPANION_ELEMENTS[Math.max(0, Math.min(4, Math.round(value)))]; break
       case 'slowChance': this.stats.slowChance = Math.min(0.65, this.stats.slowChance + value); break
       case 'slowPower': this.stats.slowPower = Math.min(0.7, this.stats.slowPower + value); break
       case 'stunChance': this.stats.stunChance = Math.min(0.45, this.stats.stunChance + value); break
@@ -1039,6 +1149,7 @@ export class QueyueGame {
         case 'wingmanRange': return [`灵宠射程 +${this.relativePercent(value, this.stats.wingmanRange)}`]
         case 'wingmanPierce': return [`灵宠穿透次数 +${value}`]
         case 'wingmanSplash': return [`灵宠爆炸半径 +${this.relativePercent(value, 50)}`]
+        case 'wingmanElement': return [`引契${companionElementLabel(COMPANION_ELEMENTS[Math.max(0, Math.min(4, Math.round(value)))])}行灵宠`]
         case 'slowChance': return [`减速触发率 ${this.signedPercent(value)}`]
         case 'slowPower': return [`减速强度 ${this.signedPercent(value)}`]
         case 'stunChance': return [`眩晕触发率 ${this.signedPercent(value)}`]
@@ -1058,6 +1169,8 @@ export class QueyueGame {
     })
   }
   private choiceView(skill: SkillDef): SkillChoiceView {
+    const elementEffect = skill.effects.find((effect) => effect.key === 'wingmanElement')
+    const element = elementEffect ? COMPANION_ELEMENTS[Math.max(0, Math.min(4, Math.round(elementEffect.value)))] : undefined
     const attack = skill.effects.find((effect) => effect.key === 'attackForm')
     if (attack) {
       const known = this.attackFormLevels.get(attack.value) ?? 0
@@ -1081,16 +1194,15 @@ export class QueyueGame {
       if (effects.has('addWingman')) {
         const count = skill.effects.find((effect) => effect.key === 'addWingman')!.value
         const inheritedLevel = this.wingmen.length ? this.spiritLevel + (this.hasSpiritUpgrade(skill) ? 1 : 0) : 1
-        const bonuses = this.describeEffects(skill.effects, ['addWingman'])
+        const bonuses = this.describeEffects(skill.effects, ['addWingman', 'wingmanElement'])
         const desc = `灵宠数量 +${count}，继承当前 Lv.${inheritedLevel}${bonuses.length ? `；${bonuses.join('；')}` : ''}`
-        return { id: skill.id, track: skill.track, name: count > 1 ? '双灵契约' : '灵宠契约', desc }
+        return { id: skill.id, track: skill.track, name: element ? `${companionElementLabel(element)}行灵契` : count > 1 ? '双灵契约' : '灵宠契约', desc, ...(element ? { element } : {}) }
       }
     }
     const pierce = skill.effects.find((effect) => effect.key === 'boltPierce')
-    if (pierce && this.stats.attackForm === 8) return { id: skill.id, track: skill.track, name: skill.name, desc: `激光闪电链传导目标 +${pierce.value}。` }
     if (pierce && this.stats.attackForm === 2) return { id: skill.id, track: skill.track, name: skill.name, desc: `剑气穿透与弹丸抵消次数 +${pierce.value}。` }
     const details = this.describeEffects(skill.effects)
-    return { id: skill.id, track: skill.track, name: skill.name, desc: details.length ? details.join('；') : skill.desc }
+    return { id: skill.id, track: skill.track, name: skill.name, desc: details.length ? details.join('；') : skill.desc, ...(element ? { element } : {}) }
   }
   private unlockBarrier(): void {
     if (!this.barrierUnlocked) { this.barrierUnlocked = true; this.barrierMax = Math.max(this.barrierMax, 90); this.barrierHp = this.barrierMax; this.barrierTimer = this.barrierDuration }
@@ -1101,10 +1213,13 @@ export class QueyueGame {
     const target = Math.min(8, this.wingmen.length + count)
     while (this.wingmen.length < target) {
       const used = new Set(this.wingmen.map((wing) => wing.partner.id))
-      const partner = this.config.partners.find((candidate) => !used.has(candidate.id)) ?? this.config.partners[this.wingmen.length % this.config.partners.length]
+      const desiredElement = this.preferredCompanionElement ?? COMPANION_ELEMENTS[this.wingmen.length % COMPANION_ELEMENTS.length]
+      const partner = this.config.partners.find((candidate) => !used.has(candidate.id) && companionElement(candidate) === desiredElement)
+        ?? this.config.partners.find((candidate) => !used.has(candidate.id))
+        ?? this.config.partners[this.wingmen.length % this.config.partners.length]
       if (!partner) return
-      this.wingmen.push({ cd: 12 + this.wingmen.length * 6, partner })
-      this.pushCallout(`契约 ${this.spiritName(partner)}`, partner.accent)
+      this.wingmen.push({ cd: 12 + this.wingmen.length * 6, guardCd: 18 + this.wingmen.length * 5, partner })
+      this.pushCallout(`${companionElementLabel(companionElement(partner))}行灵契 · ${partner.name}`, partner.accent)
     }
   }
 
@@ -1116,26 +1231,6 @@ export class QueyueGame {
     const addsPet = skill.effects.some((effect) => effect.key === 'addWingman')
     if (this.wingmen.length === 0) { this.spiritLevel = 1; return }
     if (!addsPet || this.hasSpiritUpgrade(skill)) this.spiritLevel++
-  }
-
-  private spiritName(partner: PartnerDef): string {
-    const prefix = partner.name.slice(0, 1) || partner.glyph || '灵'
-    const role = partner.role
-    if (role.includes('射') || role.includes('弓')) return `${prefix}·青鸢`
-    if (role.includes('法')) return `${prefix}·灵狐`
-    if (role.includes('辅') || role.includes('医')) return `${prefix}·瑞鹿`
-    if (role.includes('坦') || role.includes('盾')) return `${prefix}·玄甲`
-    if (role.includes('战') || role.includes('刺')) return `${prefix}·焰牙`
-    return `${prefix}·云狸`
-  }
-  private spiritForm(partner: PartnerDef): 'bird' | 'fox' | 'deer' | 'tortoise' | 'hound' | 'cat' {
-    const role = partner.role
-    if (role.includes('射') || role.includes('弓')) return 'bird'
-    if (role.includes('法')) return 'fox'
-    if (role.includes('辅') || role.includes('医')) return 'deer'
-    if (role.includes('坦') || role.includes('盾')) return 'tortoise'
-    if (role.includes('战') || role.includes('刺')) return 'hound'
-    return 'cat'
   }
 
   private fireAttack(): void {
@@ -1402,7 +1497,11 @@ export class QueyueGame {
     }
     const controlSlow = enemy.slow > 0 ? Math.max(0.25, 1 - this.stats.slowPower) : 1
     enemy.x += (dx / distance) * enemy.speed * rageSpeed * controlSlow
-    const erratic = enemy.behavior === 'erratic' ? Math.sin(this.tick * .08 + enemy.motionPhase) * (enemy.raging ? 3.8 : 2.4) : 0
+    const erratic = enemy.behavior === 'erratic'
+      ? Math.sin(this.tick * .08 + enemy.motionPhase) * (enemy.raging ? 3.8 : 2.4)
+      : enemy.behavior === 'charge'
+        ? Math.sin(this.tick * .045 + enemy.motionPhase) * (enemy.raging ? 2.2 : 1.4)
+        : 0
     enemy.y = Math.max(24, Math.min(HEIGHT - 24, enemy.y + (dy / distance) * enemy.speed * rageSpeed * controlSlow + erratic))
   }
   private fireEnemyVolley(enemy: Enemy, anchored = false): void {
@@ -1499,7 +1598,9 @@ export class QueyueGame {
         }
         bolt.hitIds.add(enemy.uid); const color = bolt.kind === 'skill' ? this.attackColor() : bolt.kind === 'wingman' ? PAL.wing : PAL.jade
         this.damageEnemy(enemy, bolt.dmg, color)
-        if (bolt.form === 7) enemy.slow = Math.max(enemy.slow, Math.round(120 * (1 - enemy.resilience)))
+        if (bolt.form === 7 || bolt.form === 12) enemy.slow = Math.max(enemy.slow, Math.round((bolt.form === 12 ? 72 : 120) * (1 - enemy.resilience)))
+        if (bolt.form === 11) enemy.slow = Math.max(enemy.slow, Math.round(34 * (1 - enemy.resilience)))
+        if (bolt.form === 13) enemy.burn = Math.max(enemy.burn, Math.max(1, bolt.dmg * .12))
         if (bolt.knockback > 0) enemy.x += bolt.knockback * (1 - enemy.resilience)
         if (bolt.splash > 0) { this.splash(enemy, bolt.splash, bolt.dmg * 0.55, color); if (bolt.form === 6) { this.audio?.play('explosion'); this.pushRing({ x: enemy.x, y: enemy.y, r: 0, max: bolt.splash, life: 0, color }) } }
         if (bolt.chain > 0) { this.chainFrom(enemy, bolt.chain, bolt.dmg * 0.64, color); this.audio?.play('chain_lightning') }
@@ -1517,14 +1618,56 @@ export class QueyueGame {
   private autoAttack(): void { const target = this.findTarget(HERO.x, HERO.y, this.stats.autoRange); if (target) this.spawnBolt(Math.atan2(target.y - HERO.y, target.x - HERO.x), HERO.x, HERO.y, this.stats.autoDamage * this.levelDamageMultiplier(), 11, 3.5, 0, 0, 0, 0, 'auto') }
   private updateWingmen(): void {
     this.wingmen.forEach((wing, index) => {
-      if (wing.cd > 0) wing.cd--; const p = this.wingPos(wing, index)
+      if (wing.cd > 0) wing.cd--
+      if (wing.guardCd > 0) wing.guardCd--
+      const p = this.wingPos(wing, index)
+      const element = companionElement(wing.partner)
+      if (wing.guardCd <= 0 && this.counterHostileProjectile(p, wing.partner, element)) wing.guardCd = this.companionGuardCooldown(element)
       const target = this.findTarget(p.x, p.y, this.stats.wingmanRange)
       if (target && wing.cd <= 0) {
         const damage = this.stats.wingmanDamage * this.levelPetMultiplier() * wing.partner.damageMul
-        this.spawnBolt(Math.atan2(target.y - p.y, target.x - p.x), p.x, p.y, damage, 12, 3.5, this.stats.wingmanPierce, wing.partner.attackStyle === 'chain' ? 1 : 0, this.stats.wingmanSplash, 0, 'wingman')
+        const profile = this.companionAttackProfile(element)
+        this.spawnBolt(Math.atan2(target.y - p.y, target.x - p.x), p.x, p.y, damage * profile.damage,
+          profile.speed, profile.radius, this.stats.wingmanPierce + profile.pierce,
+          profile.chain, this.stats.wingmanSplash + profile.splash, profile.knockback, 'wingman', profile.form)
         wing.cd = Math.max(10, Math.round(42 * this.stats.wingmanCdMul / Math.max(.5, wing.partner.cadenceMul)))
       }
     })
+  }
+  private companionAttackProfile(element: CompanionElement): { damage: number; speed: number; radius: number; pierce: number; chain: number; splash: number; knockback: number; form: number } {
+    if (element === 'metal') return { damage: 1.08, speed: 15, radius: 3.8, pierce: 2, chain: 0, splash: 0, knockback: 2, form: 10 }
+    if (element === 'wood') return { damage: .82, speed: 10.5, radius: 4.8, pierce: 0, chain: 1, splash: 0, knockback: 0, form: 11 }
+    if (element === 'water') return { damage: .9, speed: 11.5, radius: 5.2, pierce: 0, chain: 0, splash: 8, knockback: 0, form: 12 }
+    if (element === 'fire') return { damage: 1.16, speed: 12.5, radius: 6, pierce: 0, chain: 0, splash: 24, knockback: 3, form: 13 }
+    return { damage: 1, speed: 9.5, radius: 7.2, pierce: 1, chain: 0, splash: 10, knockback: 12, form: 14 }
+  }
+  private companionGuardCooldown(element: CompanionElement): number {
+    return ({ metal: 34, wood: 52, water: 46, fire: 58, earth: 40 } as const)[element]
+  }
+  private counterHostileProjectile(position: Point, partner: PartnerDef, element: CompanionElement): boolean {
+    const radius = element === 'earth' ? 250 : element === 'water' ? 220 : 190
+    let nearestIndex = -1
+    let nearestDistanceSq = radius * radius
+    for (let index = 0; index < this.enemyBolts.length; index++) {
+      const bolt = this.enemyBolts[index]
+      const dx = bolt.x - position.x; const dy = bolt.y - position.y; const distanceSq = dx * dx + dy * dy
+      if (distanceSq >= nearestDistanceSq) continue
+      nearestDistanceSq = distanceSq; nearestIndex = index
+    }
+    if (nearestIndex < 0) return false
+    const [cancelled] = this.enemyBolts.splice(nearestIndex, 1)
+    this.pushTrace({ points: [position, { x: cancelled.x, y: cancelled.y }], life: 0, max: 10, width: element === 'earth' ? 5 : 3, color: partner.accent })
+    this.burst(cancelled.x, cancelled.y, partner.accent, element === 'fire' ? 12 : 7)
+    if (element === 'wood') this.crystalHp = Math.min(this.crystalMax, this.crystalHp + .18)
+    if (element === 'water') for (const enemy of this.enemies) if (enemy.hp > 0 && this.withinRadius(enemy.x, enemy.y, cancelled.x, cancelled.y, 82)) enemy.slow = Math.max(enemy.slow, 34)
+    if (element === 'fire') for (const enemy of this.enemies) if (enemy.hp > 0 && this.withinRadius(enemy.x, enemy.y, cancelled.x, cancelled.y, 64)) this.damageEnemy(enemy, this.stats.wingmanDamage * .32, partner.accent, false)
+    if (element === 'earth') {
+      for (let index = this.enemyBolts.length - 1; index >= 0; index--) {
+        const bolt = this.enemyBolts[index]
+        if (this.withinRadius(bolt.x, bolt.y, cancelled.x, cancelled.y, 34)) this.enemyBolts.splice(index, 1)
+      }
+    }
+    return true
   }
   private wingPos(_wing: Wingman, index: number): { x: number; y: number } {
     const slots = [
@@ -1702,8 +1845,8 @@ export class QueyueGame {
       c.fillStyle = 'rgba(106,25,29,.18)'; c.fillRect(WIDTH - 14, 0, 14, HEIGHT)
       return
     }
-    c.fillStyle = PAL.lane; c.fillRect(0, 0, WIDTH, HEIGHT)
-    c.strokeStyle = PAL.grid; c.lineWidth = 1; c.beginPath(); for (let x = 0; x <= WIDTH; x += 80) { c.moveTo(x, 0); c.lineTo(x, HEIGHT) } for (let y = 0; y <= HEIGHT; y += 80) { c.moveTo(0, y); c.lineTo(WIDTH, y) } c.stroke()
+    c.fillStyle = 'rgb(6,17,22)'; c.fillRect(0, 0, WIDTH, HEIGHT)
+    c.fillStyle = 'rgb(12,31,37)'; c.beginPath(); c.moveTo(0, 410); c.lineTo(190, 235); c.lineTo(322, 352); c.lineTo(518, 178); c.lineTo(690, 336); c.lineTo(882, 220); c.lineTo(1080, 388); c.lineTo(WIDTH, 250); c.lineTo(WIDTH, HEIGHT); c.lineTo(0, HEIGHT); c.closePath(); c.fill()
     c.fillStyle = PAL.portal; c.fillRect(WIDTH - 12, 0, 12, HEIGHT)
   }
   private drawBase(): void {
@@ -1854,9 +1997,13 @@ export class QueyueGame {
     c.restore(); this.drawEnemyHp(enemy); this.drawEnemyBadges(enemy)
   }
   private drawEnemySprite(enemy: Enemy): boolean {
-    if (!imageReady(this.monsterAtlasImage)) return false
+    const generatedBossIndex = enemy.kind === 'boss' ? BOSS_SPRITE_INDEX.get(enemy.id) : undefined
+    const image = generatedBossIndex === undefined ? this.monsterAtlasImage : this.bossAtlasImage
+    if (!imageReady(image)) return false
     const c = this.ctx
-    const frame = MONSTER_SPRITE_FRAMES[enemySpriteFrameIndex(enemy.id, enemy.visualForm, enemy.kind)]
+    const frame = generatedBossIndex === undefined
+      ? MONSTER_SPRITE_FRAMES[enemySpriteFrameIndex(enemy.id, enemy.visualForm, enemy.kind)]
+      : BOSS_SPRITE_FRAMES[generatedBossIndex]
     const targetHeight = (enemy.kind === 'boss' ? Math.max(132, enemy.r * 3.65) : Math.max(62, enemy.r * 3.15)) * enemy.scaleMul
     const targetWidth = targetHeight * frame.width / frame.height
     const hovering = Math.sin(this.tick * .045 + enemy.motionPhase) * (enemy.behavior === 'teleport' ? 3 : 1.1)
@@ -1876,7 +2023,7 @@ export class QueyueGame {
       c.globalAlpha = .92
     }
     c.drawImage(
-      this.monsterAtlasImage,
+      image,
       frame.x, frame.y, frame.width, frame.height,
       -targetWidth / 2, (enemy.kind === 'boss' ? 30 : 22) - targetHeight, targetWidth, targetHeight,
     )
@@ -1976,25 +2123,25 @@ export class QueyueGame {
   }
   private drawWingmen(): void {
     this.wingmen.forEach((wing, index) => {
-      const c = this.ctx; const p = this.wingPos(wing, index); const partner = wing.partner; const form = this.spiritForm(partner); const attacking = wing.cd < 5
-      c.save(); c.translate(p.x, p.y); c.scale(.78, .78); c.lineCap = 'round'; c.lineJoin = 'round'
-      c.fillStyle = 'rgba(0,0,0,.42)'; c.beginPath(); c.ellipse(0, 15, 17, 4.5, 0, 0, Math.PI * 2); c.fill()
-      c.globalAlpha = attacking ? .3 : .14; c.fillStyle = partner.accent; c.beginPath(); c.arc(0, -1, attacking ? 24 : 19, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1
-      if (form === 'bird') {
-        c.fillStyle = partner.color; c.beginPath(); c.moveTo(-2, 2); c.lineTo(-27, -10); c.lineTo(-17, 6); c.lineTo(-28, 12); c.lineTo(-5, 11); c.closePath(); c.fill(); c.beginPath(); c.moveTo(2, 2); c.lineTo(25, -12); c.lineTo(17, 6); c.lineTo(27, 11); c.lineTo(5, 11); c.closePath(); c.fill()
-        c.fillStyle = partner.accent; c.beginPath(); c.ellipse(1, 1, 10, 13, -.2, 0, Math.PI * 2); c.fill(); c.fillStyle = PAL.paper; c.beginPath(); c.moveTo(10, -3); c.lineTo(20, 1); c.lineTo(10, 4); c.closePath(); c.fill(); c.fillStyle = PAL.ink; c.beginPath(); c.arc(5, -5, 1.5, 0, Math.PI * 2); c.fill()
-      } else if (form === 'tortoise') {
-        c.fillStyle = partner.color; c.beginPath(); c.ellipse(0, 2, 19, 14, 0, Math.PI, Math.PI * 2); c.lineTo(18, 9); c.lineTo(-18, 9); c.closePath(); c.fill(); c.strokeStyle = partner.accent; c.lineWidth = 2; c.beginPath(); c.moveTo(-12, 0); c.lineTo(0, -9); c.lineTo(12, 0); c.lineTo(0, 9); c.closePath(); c.stroke(); c.fillStyle = partner.accent; c.beginPath(); c.arc(19, 4, 7, 0, Math.PI * 2); c.fill(); c.fillStyle = PAL.ink; c.beginPath(); c.arc(22, 2, 1.4, 0, Math.PI * 2); c.fill(); c.strokeStyle = PAL.ink; c.lineWidth = 5; c.beginPath(); c.moveTo(-11, 9); c.lineTo(-14, 15); c.moveTo(10, 9); c.lineTo(13, 15); c.stroke()
+      const c = this.ctx; const p = this.wingPos(wing, index); const partner = wing.partner; const archetype = companionArchetype(partner); const attacking = wing.cd < 5
+      c.save(); c.translate(p.x, p.y); c.scale(.66, .66); c.lineCap = 'round'; c.lineJoin = 'round'
+      c.fillStyle = 'rgba(0,0,0,.44)'; c.beginPath(); c.ellipse(0, 19, 15, 4, 0, 0, Math.PI * 2); c.fill()
+      c.globalAlpha = attacking ? .28 : .11; c.fillStyle = partner.accent; c.beginPath(); c.arc(0, -2, attacking ? 27 : 21, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1
+      c.fillStyle = partner.color; c.beginPath(); c.moveTo(-11, -6); c.quadraticCurveTo(-17, 7, -13, 19); c.lineTo(13, 19); c.quadraticCurveTo(17, 7, 11, -6); c.closePath(); c.fill()
+      c.fillStyle = partner.accent; c.beginPath(); c.moveTo(-11, -7); c.lineTo(-20, 2); c.lineTo(-12, 8); c.lineTo(-6, 1); c.closePath(); c.fill(); c.beginPath(); c.moveTo(11, -7); c.lineTo(20, 2); c.lineTo(12, 8); c.lineTo(6, 1); c.closePath(); c.fill()
+      c.strokeStyle = PAL.ink; c.lineWidth = 7; c.beginPath(); c.moveTo(-5, 14); c.lineTo(-7, 23); c.moveTo(5, 14); c.lineTo(7, 23); c.stroke()
+      c.fillStyle = 'rgb(220,176,133)'; c.beginPath(); c.arc(0, -14, 8, 0, Math.PI * 2); c.fill(); c.fillStyle = PAL.ink; c.beginPath(); c.arc(0, -18, 8.5, Math.PI, Math.PI * 2); c.fill()
+      c.strokeStyle = partner.accent; c.lineWidth = 2; c.beginPath(); c.moveTo(-6, 2); c.lineTo(6, 2); c.moveTo(0, -3); c.lineTo(0, 9); c.stroke()
+      if (archetype === 'ranger') {
+        c.strokeStyle = partner.accent; c.lineWidth = 3; c.beginPath(); c.arc(18, 1, 11, -1.15, 1.15); c.stroke(); c.beginPath(); c.moveTo(22, -9); c.lineTo(22, 11); c.stroke()
+      } else if (archetype === 'mystic' || archetype === 'support') {
+        c.strokeStyle = partner.accent; c.lineWidth = 4; c.beginPath(); c.moveTo(18, -10); c.lineTo(18, 21); c.stroke(); c.fillStyle = PAL.paper; c.beginPath(); c.arc(18, -13, archetype === 'support' ? 5 : 4, 0, Math.PI * 2); c.fill()
+      } else if (archetype === 'guardian') {
+        c.fillStyle = partner.accent; c.beginPath(); c.moveTo(13, -5); c.lineTo(26, -1); c.lineTo(23, 15); c.lineTo(13, 18); c.closePath(); c.fill(); c.strokeStyle = PAL.paper; c.lineWidth = 1.5; c.stroke()
       } else {
-        c.strokeStyle = partner.accent; c.lineWidth = form === 'fox' ? 7 : 5; c.beginPath(); c.moveTo(-13, 5); c.bezierCurveTo(-30, -2, -29, -17, -17, -18); c.stroke()
-        c.fillStyle = partner.color; c.beginPath(); c.ellipse(0, 5, 17, 11, 0, 0, Math.PI * 2); c.fill(); c.strokeStyle = PAL.ink; c.lineWidth = 6; c.beginPath(); c.moveTo(-7, 10); c.lineTo(-9, 17); c.moveTo(8, 10); c.lineTo(10, 17); c.stroke()
-        c.fillStyle = partner.accent; c.beginPath(); c.arc(14, -3, 10, 0, Math.PI * 2); c.fill(); c.beginPath(); c.moveTo(8, -10); c.lineTo(9, -23); c.lineTo(17, -12); c.closePath(); c.fill(); c.beginPath(); c.moveTo(16, -12); c.lineTo(22, -23); c.lineTo(24, -8); c.closePath(); c.fill()
-        if (form === 'deer') { c.strokeStyle = partner.accent; c.lineWidth = 2.5; c.beginPath(); c.moveTo(12, -11); c.lineTo(7, -24); c.lineTo(2, -29); c.moveTo(8, -21); c.lineTo(14, -27); c.moveTo(20, -11); c.lineTo(24, -24); c.lineTo(30, -29); c.moveTo(25, -21); c.lineTo(19, -27); c.stroke() }
-        if (form === 'hound') { c.fillStyle = partner.color; c.beginPath(); c.moveTo(9, -10); c.lineTo(4, -21); c.lineTo(16, -13); c.closePath(); c.fill() }
-        c.fillStyle = PAL.ink; c.beginPath(); c.arc(17, -5, 1.6, 0, Math.PI * 2); c.fill(); c.fillStyle = PAL.paper; c.beginPath(); c.moveTo(23, 0); c.lineTo(30, 3); c.lineTo(23, 5); c.closePath(); c.fill()
+        c.strokeStyle = partner.accent; c.lineWidth = 4; c.beginPath(); c.moveTo(10, 4); c.lineTo(30, attacking ? -5 : 3); c.stroke(); c.fillStyle = PAL.paper; c.beginPath(); c.moveTo(34, attacking ? -7 : 3); c.lineTo(27, -1); c.lineTo(28, 6); c.closePath(); c.fill()
       }
-      c.fillStyle = partner.accent; c.beginPath(); c.moveTo(-3, 0); c.lineTo(0, -4); c.lineTo(3, 0); c.lineTo(0, 4); c.closePath(); c.fill()
-      const name = this.spiritName(partner); c.font = 'bold 11px "PingFang SC", sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = PAL.ink; c.strokeText(name, 0, -31); c.fillStyle = PAL.paper; c.fillText(name, 0, -31); c.restore()
+      c.restore()
     })
   }
   private drawBolts(): void {
@@ -2014,6 +2161,11 @@ export class QueyueGame {
       else if (b.form === 6) { c.fillStyle = 'rgb(238,91,42)'; c.beginPath(); c.arc(0, 0, 7, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgb(255,210,92)'; c.beginPath(); c.arc(2, -2, 3, 0, Math.PI * 2); c.fill() }
       else if (b.form === 7) { c.fillStyle = 'rgb(151,224,245)'; c.beginPath(); c.moveTo(8, 0); c.lineTo(-5, -4); c.lineTo(-3, 0); c.lineTo(-5, 4); c.closePath(); c.fill() }
       else if (b.form === 9) { c.strokeStyle = PAL.paper; c.lineWidth = 3; c.beginPath(); c.moveTo(-8, 0); c.lineTo(7, 0); c.stroke(); c.fillStyle = color; c.beginPath(); c.moveTo(10, 0); c.lineTo(5, -3); c.lineTo(5, 3); c.fill() }
+      else if (b.form === 10) { c.fillStyle = PAL.paper; c.beginPath(); c.moveTo(12, 0); c.lineTo(-7, -3); c.lineTo(-3, 0); c.lineTo(-7, 3); c.closePath(); c.fill(); c.strokeStyle = PAL.gold; c.lineWidth = 1.5; c.stroke() }
+      else if (b.form === 11) { c.fillStyle = 'rgb(102,199,127)'; c.beginPath(); c.moveTo(10, 0); c.quadraticCurveTo(-1, -9, -10, 0); c.quadraticCurveTo(-1, 9, 10, 0); c.fill(); c.strokeStyle = PAL.paper; c.lineWidth = 1; c.beginPath(); c.moveTo(-7, 0); c.lineTo(8, 0); c.stroke() }
+      else if (b.form === 12) { c.fillStyle = 'rgb(91,190,235)'; c.beginPath(); c.moveTo(8, 0); c.quadraticCurveTo(-3, -10, -9, 0); c.quadraticCurveTo(-3, 10, 8, 0); c.fill(); c.strokeStyle = PAL.paper; c.lineWidth = 1.5; c.stroke() }
+      else if (b.form === 13) { c.fillStyle = 'rgb(244,92,43)'; c.beginPath(); c.moveTo(10, 0); c.lineTo(-5, -7); c.lineTo(-2, -1); c.lineTo(-9, 4); c.lineTo(1, 5); c.closePath(); c.fill(); c.fillStyle = PAL.gold; c.beginPath(); c.arc(3, 0, 3, 0, Math.PI * 2); c.fill() }
+      else if (b.form === 14) { c.fillStyle = 'rgb(181,143,82)'; c.beginPath(); for (let side = 0; side < 6; side++) { const point = side * Math.PI / 3; const x = Math.cos(point) * 7; const y = Math.sin(point) * 7; side ? c.lineTo(x, y) : c.moveTo(x, y) } c.closePath(); c.fill(); c.strokeStyle = PAL.paper; c.lineWidth = 1.2; c.stroke() }
       else { c.globalAlpha = .45; c.beginPath(); c.arc(0, 0, b.r + 4, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1; c.fillStyle = PAL.paper; c.beginPath(); c.arc(0, 0, b.r, 0, Math.PI * 2); c.fill() } c.restore() }
   }
   private drawEnemyBolts(): void {
@@ -2035,8 +2187,7 @@ export class QueyueGame {
         c.strokeStyle = sword.color; c.lineWidth = 10; c.globalAlpha *= .3; c.beginPath(); c.moveTo(-40, 0); c.lineTo(0, 0); c.stroke()
         c.globalAlpha = alpha; c.fillStyle = 'rgb(255,111,55)'; c.beginPath(); c.arc(3, 0, 8, 0, Math.PI * 2); c.fill(); c.fillStyle = PAL.gold; c.beginPath(); c.arc(5, -1, 4, 0, Math.PI * 2); c.fill()
       } else if (sword.visual === 'wave') {
-        c.globalAlpha *= .25; c.fillStyle = sword.color; c.beginPath(); c.moveTo(-34, -10); c.quadraticCurveTo(8, -31, 46, 0); c.quadraticCurveTo(8, 31, -34, 10); c.closePath(); c.fill()
-        c.globalAlpha = alpha; c.strokeStyle = PAL.paper; c.lineWidth = 2; c.beginPath(); c.moveTo(-28, 0); c.quadraticCurveTo(12, -17, 48, 0); c.stroke()
+        this.drawMountainRiverWave(sword, alpha)
       } else if (sword.visual === 'lightning') {
         c.strokeStyle = sword.color; c.lineWidth = 5; c.beginPath(); c.moveTo(-25, 0); c.lineTo(-11, -7); c.lineTo(-3, 6); c.lineTo(8, -6); c.lineTo(21, 0); c.stroke()
         c.strokeStyle = PAL.paper; c.lineWidth = 1.5; c.stroke()
@@ -2065,6 +2216,16 @@ export class QueyueGame {
       }
       c.restore()
     }
+  }
+  private drawMountainRiverWave(sword: UltimateSword, alpha: number): void {
+    const c = this.ctx
+    const pulse = .86 + Math.sin((this.tick + sword.delay) * .18) * .1
+    c.globalAlpha = alpha * .16; c.fillStyle = sword.color; c.beginPath(); c.moveTo(-58, 0); c.lineTo(-35, -15); c.lineTo(-20, -9); c.lineTo(-3, -28); c.lineTo(13, -12); c.lineTo(30, -22); c.lineTo(57, 0); c.lineTo(30, 22); c.lineTo(5, 12); c.lineTo(-18, 24); c.lineTo(-35, 10); c.closePath(); c.fill()
+    c.globalAlpha = alpha * .46; c.strokeStyle = sword.color; c.lineWidth = 10; c.beginPath(); c.moveTo(-62, 8); c.bezierCurveTo(-24, -8, 9, 16, 61, -2); c.stroke()
+    c.globalAlpha = alpha * pulse; c.strokeStyle = PAL.paper; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-62, 2); c.bezierCurveTo(-20, -13, 17, 9, 64, -5); c.stroke()
+    c.globalAlpha = alpha * .72; c.strokeStyle = PAL.gold; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-47, -5); c.lineTo(-31, -22); c.lineTo(-18, -10); c.lineTo(-2, -30); c.lineTo(14, -13); c.lineTo(28, -24); c.lineTo(43, -8); c.stroke()
+    c.globalAlpha = alpha * .24; c.strokeStyle = PAL.paper; c.lineWidth = 1; c.beginPath(); c.moveTo(-54, 17); c.quadraticCurveTo(-8, 30, 52, 10); c.moveTo(-49, 23); c.quadraticCurveTo(2, 35, 47, 18); c.stroke()
+    c.globalAlpha = alpha; c.fillStyle = PAL.paper; c.beginPath(); c.moveTo(70, -5); c.lineTo(56, -11); c.lineTo(61, -3); c.lineTo(52, 5); c.lineTo(68, 3); c.closePath(); c.fill()
   }
   private drawTraces(): void { const c = this.ctx; for (const trace of this.traces) { const alpha = Math.max(0, 1 - trace.life / trace.max); c.globalAlpha = alpha * .22; c.strokeStyle = trace.color; c.lineWidth = trace.width + 8; c.beginPath(); trace.points.forEach((point, index) => index ? c.lineTo(point.x, point.y) : c.moveTo(point.x, point.y)); c.stroke(); c.globalAlpha = alpha; c.strokeStyle = trace.color; c.lineWidth = trace.width; c.stroke(); c.strokeStyle = PAL.paper; c.lineWidth = Math.max(2, trace.width * .28); c.stroke() } c.globalAlpha = 1 }
   private drawRings(): void { const c = this.ctx; c.lineWidth = 8; for (const ring of this.rings) { c.globalAlpha = Math.max(0, 1 - ring.life / 30); c.strokeStyle = ring.color; c.beginPath(); c.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2); c.stroke() } c.globalAlpha = 1 }

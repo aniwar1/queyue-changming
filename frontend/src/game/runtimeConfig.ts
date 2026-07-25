@@ -7,7 +7,7 @@ export type SkillEffectKey =
   | 'ultDamage' | 'ultRadius' | 'ultCooldown' | 'ultKnockback' | 'ultFreeze' | 'ultExecute'
   | 'unlockBarrier' | 'barrierMax' | 'barrierRegen' | 'barrierThorns' | 'barrierDuration'
   | 'barrierCooldown' | 'barrierSlow' | 'addWingman' | 'wingmanDamage' | 'wingmanRate'
-  | 'wingmanRange' | 'wingmanPierce' | 'wingmanSplash' | 'slowChance' | 'slowPower'
+  | 'wingmanRange' | 'wingmanPierce' | 'wingmanSplash' | 'wingmanElement' | 'slowChance' | 'slowPower'
   | 'stunChance' | 'knockback' | 'crystalMax' | 'repair' | 'repairOnKill' | 'damageReduction'
   | 'xpGain' | 'scoreGain' | 'choiceLuck' | 'levelPace' | 'bossDamage' | 'bossArmorBreak' | 'execute'
 
@@ -18,6 +18,7 @@ export interface MonsterDef {
   projectileCount?: number; stationaryProjectileCount?: number; rageProjectileCount?: number
   projectileSpeed?: number; projectileRadius?: number; rangedAnchorX?: number
   shootCadence?: number; rageShootCadence?: number; radialBurstEvery?: number
+  behavior?: 'march' | 'teleport' | 'erratic' | 'ranged' | 'charge'
 }
 export interface BossWaveDef {
   bossIds: string[]; label?: string; hpScale?: number; damageScale?: number; sizeScale?: number
@@ -29,7 +30,8 @@ export interface StageDef {
 export interface AttackMode { id: number; name: string; description: string; mechanic: string; color: string; accent: string; soundCue: string; visualProfile: Record<string, unknown> }
 export interface UltimateForm { id: number; name: string; shortName: string; description: string; color: string; accent: string }
 export interface HeroDef { id: string; name: string; title: string; attackKind: 'wave' | 'laser' | 'sword'; attackName: string; description: string; primaryColor: string; accentColor: string; baseStats: Record<string, number>; visualProfile: Record<string, any> }
-export interface PartnerDef { id: string; name: string; title: string; glyph: string; role: string; attackStyle: string; signature: string; color: string; accent: string; damageMul: number; cadenceMul: number }
+export type CompanionElement = 'metal' | 'wood' | 'water' | 'fire' | 'earth'
+export interface PartnerDef { id: string; name: string; title: string; glyph: string; role: string; attackStyle: string; signature: string; color: string; accent: string; damageMul: number; cadenceMul: number; element?: CompanionElement }
 export interface AudioCue { id: string; name: string; type: 'music' | 'effect' | 'ambient' | 'ui'; event: string; volume: number; cooldownMs: number; polyphony: number; synth: Record<string, any>; music: Record<string, any> }
 export interface GameConfig { version: string; skills: SkillDef[]; monsters: MonsterDef[]; stages: StageDef[]; attackModes: AttackMode[]; ultimateForms: UltimateForm[]; heroes: HeroDef[]; partners: PartnerDef[]; audioCues: AudioCue[] }
 

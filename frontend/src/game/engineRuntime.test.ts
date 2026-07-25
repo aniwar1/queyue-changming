@@ -1,8 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  companionArchetype,
+  companionElement,
+  companionElementLabel,
   ELITE_AFFIX_POOL,
   enemySpriteFrameIndex,
   enemyVisualCategory,
+  GENERATED_BOSS_IDS,
+  generatedBossSpriteFrameIndex,
   HERO_SPRITE_BASE_HEIGHT,
   HERO_SPRITE_SIZE_MULTIPLIER,
   heroAttackDuration,
@@ -11,6 +16,7 @@ import {
   isDemonVisualForm,
   QueyueGame,
   sweptLaserIntersectsProjectile,
+  bossFormName,
 } from './engineRuntime'
 import { gameConfigFixture, heroFixture } from '../test/gameConfigFixture'
 import type { GameConfig, MonsterDef, SkillDef } from './runtimeConfig'
@@ -34,7 +40,7 @@ const config: GameConfig = {
   ultimateForms: Array.from({ length: 10 }, (_, id) => ({ id, name: `大招${id}`, shortName: `式${id}`, description: '', color: 'rgb(230,180,90)', accent: 'rgb(250,230,170)' })),
   partners: [
     ...gameConfigFixture.partners,
-    { ...gameConfigFixture.partners[0], id: 'moon_archer', name: '苏月弦', role: '射手', attackStyle: 'pierce' },
+    { ...gameConfigFixture.partners[0], id: 'verdant_archer', name: '翠月弦', role: '射手', attackStyle: 'pierce', element: 'wood' },
   ],
 }
 
@@ -49,6 +55,20 @@ function monster(overrides: Partial<MonsterDef> = {}): MonsterDef {
 }
 
 describe('data-driven attack forms', () => {
+  it('assigns all twelve new bosses unique atlas frames and unique form labels', () => {
+    expect(GENERATED_BOSS_IDS).toHaveLength(12)
+    expect(new Set(GENERATED_BOSS_IDS).size).toBe(12)
+    expect(new Set(GENERATED_BOSS_IDS.map(generatedBossSpriteFrameIndex)).size).toBe(12)
+    expect(new Set(GENERATED_BOSS_IDS.map((id) => bossFormName(id, id))).size).toBe(12)
+  })
+
+  it('uses each boss movement pattern supplied by the dataset', () => {
+    const game = createGame() as any
+    for (const behavior of ['march', 'teleport', 'erratic', 'ranged', 'charge'] as const) {
+      expect(game.baseBehavior(monster({ kind: 'boss', behavior }))).toBe(behavior)
+    }
+    expect(game.makeEnemy(monster({ kind: 'boss', behavior: 'charge' })).dashCd).toBeGreaterThan(0)
+  })
   it('renders every playable hero at exactly half the previous atlas height', () => {
     expect(HERO_SPRITE_SIZE_MULTIPLIER).toBe(.5)
     expect(HERO_SPRITE_BASE_HEIGHT * HERO_SPRITE_SIZE_MULTIPLIER).toBe(56)
@@ -249,25 +269,27 @@ describe('data-driven attack forms', () => {
   })
 
   it('runs final-stage bosses as five small waves followed by one large boss', () => {
-    const bossA = monster({ id: 'boss-a', name: '小首领', kind: 'boss', hp: 100, dmg: 20, r: 40 })
-    const bossB = monster({ id: 'boss-b', name: '大首领', kind: 'boss', hp: 200, dmg: 30, r: 50 })
+    const smallBosses = Array.from({ length: 5 }, (_, index) => monster({
+      id: `boss-${index + 1}`, name: `小首领${index + 1}`, kind: 'boss', hp: 100, dmg: 20, r: 40,
+    }))
+    const finalBoss = monster({ id: 'boss-final', name: '大首领', kind: 'boss', hp: 200, dmg: 30, r: 50 })
     const finalStage = {
       id: 10, name: '终局', minionIds: [], bossIds: ['boss-b'], minionCount: 0, spawnEvery: 12,
       hpScale: 2, speedScale: 1, damageScale: .8, final: true,
       bossWaves: [
-        { bossIds: ['boss-a'], label: '小首领一', hpScale: .5, damageScale: .75, sizeScale: .8 },
-        { bossIds: ['boss-a'], label: '小首领二', hpScale: .48, damageScale: .72, sizeScale: .8 },
-        { bossIds: ['boss-a'], label: '小首领三', hpScale: .46, damageScale: .69, sizeScale: .8 },
-        { bossIds: ['boss-a'], label: '小首领四', hpScale: .44, damageScale: .66, sizeScale: .8 },
-        { bossIds: ['boss-a'], label: '小首领五', hpScale: .42, damageScale: .63, sizeScale: .8 },
-        { bossIds: ['boss-b'], label: '终极首领', hpScale: 1.1, damageScale: 1.05, sizeScale: 1.2 },
+        { bossIds: ['boss-1'], label: '小首领一', hpScale: .5, damageScale: .75, sizeScale: .8 },
+        { bossIds: ['boss-2'], label: '小首领二', hpScale: .48, damageScale: .72, sizeScale: .8 },
+        { bossIds: ['boss-3'], label: '小首领三', hpScale: .46, damageScale: .69, sizeScale: .8 },
+        { bossIds: ['boss-4'], label: '小首领四', hpScale: .44, damageScale: .66, sizeScale: .8 },
+        { bossIds: ['boss-5'], label: '小首领五', hpScale: .42, damageScale: .63, sizeScale: .8 },
+        { bossIds: ['boss-final'], label: '终极首领', hpScale: 1.1, damageScale: 1.05, sizeScale: 1.2 },
       ],
     }
-    const game = createGame({ ...config, monsters: [bossA, bossB], stages: [finalStage] }) as any
+    const game = createGame({ ...config, monsters: [...smallBosses, finalBoss], stages: [finalStage] }) as any
     game.startStage(0)
     game.updateStage()
 
-    expect(game.snapshot()).toMatchObject({ stagePhase: '最终战', bossAlive: 1, bossName: '小首领' })
+    expect(game.snapshot()).toMatchObject({ stagePhase: '最终战', bossAlive: 1, bossName: '小首领1' })
     expect(game.enemies[0]).toMatchObject({ maxHp: 120, dmg: 12, r: 32 })
 
     for (let wave = 1; wave < 5; wave++) {
@@ -275,7 +297,7 @@ describe('data-driven attack forms', () => {
       game.updateStage()
       game.bossWaveTimer = 1
       game.updateStage()
-      expect(game.snapshot()).toMatchObject({ bossAlive: 1, bossName: '小首领' })
+      expect(game.snapshot()).toMatchObject({ bossAlive: 1, bossName: `小首领${wave + 1}` })
     }
 
     game.enemies = []
@@ -448,7 +470,7 @@ describe('data-driven attack forms', () => {
       projectileType: '形态3',
       projectileDamage: 3.6,
       projectileLevel: 2,
-      petType: '曜·焰牙、苏·青鸢',
+      petType: '曜承锋、翠月弦',
       petLevel: 1,
       ultimateType: '式2',
       ultimateLevel: 3,
@@ -646,16 +668,36 @@ describe('data-driven attack forms', () => {
     expect(game.enemyBolts).toHaveLength(0)
   })
 
-  it('turns recruited companions into named spirit pets that hold formation beside the hero', () => {
+  it('keeps recruited companions named, humanoid, elemental, and in formation beside the hero', () => {
     const game = createGame() as any
     game.addWingmen(2)
     const before = game.wingmen.map((wing: any, index: number) => game.wingPos(wing, index))
     game.updateWingmen()
     const after = game.wingmen.map((wing: any, index: number) => game.wingPos(wing, index))
-    expect(game.snapshot().partnerNames).toEqual(['曜·焰牙', '苏·青鸢'])
+    expect(game.snapshot().partnerNames).toEqual(['曜承锋', '翠月弦'])
+    expect(game.snapshot().partnerElements).toEqual(['metal', 'wood'])
     expect(game.wingmen.map((wing: any) => wing.partner.role)).toEqual(['战士', '射手'])
+    expect(companionArchetype(game.wingmen[1].partner)).toBe('ranger')
+    expect(companionElement(game.wingmen[1].partner)).toBe('wood')
+    expect(companionElementLabel('wood')).toBe('木')
     expect(after).toEqual(before)
     expect(after.every((point: { x: number; y: number }) => Math.abs(point.x - 170) <= 118 && Math.abs(point.y - 360) <= 92)).toBe(true)
+  })
+
+  it('gives all five elemental companions distinct attacks and automatic projectile counters', () => {
+    const game = createGame() as any
+    const profiles = ['metal', 'wood', 'water', 'fire', 'earth'].map((element) => game.companionAttackProfile(element))
+    expect(new Set(profiles.map((profile: { form: number }) => profile.form)).size).toBe(5)
+    expect(new Set(profiles.map((profile: { speed: number }) => profile.speed)).size).toBe(5)
+
+    game.addWingmen(1)
+    const wing = game.wingmen[0]
+    wing.guardCd = 0
+    const position = game.wingPos(wing, 0)
+    game.enemyBolts = [{ x: position.x + 40, y: position.y, vx: -2, vy: 0, r: 5, dmg: 4, age: 0, color: 'red', ownerUid: 1 }]
+    game.updateWingmen()
+    expect(game.enemyBolts).toHaveLength(0)
+    expect(wing.guardCd).toBeGreaterThan(0)
   })
 
   it('offers dozens of composable elite affixes including the requested archetypes', () => {
@@ -850,11 +892,11 @@ describe('data-driven attack forms', () => {
     expect(findCalls).toBe(0)
   })
 
-  it('avoids the covered arena gradient and batches the static grid stroke', () => {
+  it('uses a clean mountain silhouette fallback without reviving the legacy grid', () => {
     const game = createGame() as any
     const gradient = { addColorStop: vi.fn() }
     const ctx = {
-      createLinearGradient: vi.fn(() => gradient), fillRect: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(),
+      createLinearGradient: vi.fn(() => gradient), fillRect: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), closePath: vi.fn(), fill: vi.fn(), stroke: vi.fn(),
       fillStyle: '', strokeStyle: '', lineWidth: 1,
     }
     game.ctx = ctx
@@ -862,7 +904,8 @@ describe('data-driven attack forms', () => {
     game.drawArena()
     game.drawArena()
     expect(ctx.createLinearGradient).not.toHaveBeenCalled()
-    expect(ctx.stroke).toHaveBeenCalledTimes(2)
+    expect(ctx.fill).toHaveBeenCalledTimes(2)
+    expect(ctx.stroke).not.toHaveBeenCalled()
   })
 
   it('renders the clean generated battlefield without a procedural rain overlay', () => {

@@ -3,21 +3,21 @@ import { assertCompleteGameConfig, runtimeMonsterFromRow, runtimeStageFromRow } 
 
 describe('game config completeness', () => {
   it('rejects a catalog that loses one of the three starting heroes', () => {
-    expect(() => assertCompleteGameConfig({ skills: 300, stages: 10, minions: 20, bosses: 6, attackModes: 10, ultimateForms: 10, heroes: 2, partners: 120, audioCues: 13 })).toThrow('heroes 应为 3')
+    expect(() => assertCompleteGameConfig({ skills: 315, stages: 10, minions: 20, bosses: 18, attackModes: 10, ultimateForms: 10, heroes: 2, partners: 120, audioCues: 13 })).toThrow('heroes 应为 3')
   })
 
   it('accepts the complete ten-stage production catalog', () => {
-    expect(() => assertCompleteGameConfig({ skills: 300, stages: 10, minions: 20, bosses: 6, attackModes: 10, ultimateForms: 10, heroes: 3, partners: 120, audioCues: 13 })).not.toThrow()
+    expect(() => assertCompleteGameConfig({ skills: 315, stages: 10, minions: 20, bosses: 18, attackModes: 10, ultimateForms: 10, heroes: 3, partners: 120, audioCues: 13 })).not.toThrow()
   })
 
   it('rejects the retired six-stage catalog', () => {
-    expect(() => assertCompleteGameConfig({ skills: 300, stages: 6, minions: 20, bosses: 6, attackModes: 10, ultimateForms: 10, heroes: 3, partners: 120, audioCues: 13 })).toThrow('stages 应为 10')
+    expect(() => assertCompleteGameConfig({ skills: 315, stages: 6, minions: 20, bosses: 18, attackModes: 10, ultimateForms: 10, heroes: 3, partners: 120, audioCues: 13 })).toThrow('stages 应为 10')
   })
 
   it('maps the fourth boss barrage profile from dataset metadata', () => {
     const boss = runtimeMonsterFromRow({
       monster_code: 'venom_oracle', monster_name: '百目毒魔', monster_type: 'boss',
-      base_hp: 1000, size: 42, speed: 1, base_damage: 20, reward_score: 900,
+      base_hp: 1000, size: 42, speed: 1, base_damage: 20, reward_score: 900, move_pattern: 'ranged',
       meta: {
         visual_form: 'venom_archdemon', projectile_count: 3, stationary_projectile_count: 9,
         rage_projectile_count: 13, projectile_speed: 6.2, projectile_radius: 6,
@@ -27,7 +27,7 @@ describe('game config completeness', () => {
     expect(boss).toMatchObject({
       visualForm: 'venom_archdemon', projectileCount: 3, stationaryProjectileCount: 9,
       rageProjectileCount: 13, rangedAnchorX: 640, shootCadence: 36,
-      rageShootCadence: 24, radialBurstEvery: 3,
+      rageShootCadence: 24, radialBurstEvery: 3, behavior: 'ranged',
     })
   })
 
@@ -62,5 +62,13 @@ describe('game config completeness', () => {
       ],
       final: false,
     })
+  })
+
+  it('leaves generic seek movement to the established boss identity fallback', () => {
+    expect(runtimeMonsterFromRow({
+      monster_code: 'venom_oracle', monster_name: '百目毒魔', monster_type: 'boss',
+      base_hp: 1000, size: 42, speed: 1, base_damage: 20, reward_score: 900,
+      move_pattern: 'seek', meta: { visual_form: 'venom_archdemon' },
+    }).behavior).toBeUndefined()
   })
 })
