@@ -262,8 +262,11 @@ describe('GameCanvasAdvanced boot flow', () => {
 
     expect(await screen.findByText('却月长明')).toBeInTheDocument()
     expect(screen.getByText('十关尽破 · 长夜将阑')).toBeInTheDocument()
-    expect(screen.getByText(/每逢长夜抵城，总有人先一步站到光前/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '再战十关' })).toBeInTheDocument()
+    expect(screen.getByText('月会西沉，灯在人手。')).toBeInTheDocument()
+    expect(screen.getByText('斩敌')).toBeInTheDocument()
+    expect(screen.getAllByText('142')).toHaveLength(2)
+    expect(screen.getByText(/城门无鼓，只见万灯次第/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '再守长明' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(screen.queryByText(/折桂|榜|入册|留名/)).not.toBeInTheDocument()
   })

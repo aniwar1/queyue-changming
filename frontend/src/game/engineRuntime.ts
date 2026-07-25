@@ -4,6 +4,8 @@ import battlefieldArtUrl from '../assets/battlefield-moon-beacon-v3.png'
 import heroAtlasUrl from '../assets/battle-heroes-atlas-v3.png'
 import monsterAtlasUrl from '../assets/battle-monsters-atlas-v2.png'
 import bossAtlasUrl from '../assets/battle-bosses-atlas-v1.webp'
+import spiritGuardiansAtlasUrl from '../assets/spirit-guardians-five-elements-v1.webp'
+import { drawUltimateVisual, type UltimateVisual } from './ultimateVfx'
 
 const WIDTH = 1280
 const HEIGHT = 720
@@ -24,6 +26,14 @@ const HERO_SPRITE_FRAMES: Record<HeroDef['attackKind'], SpriteFrame> = {
   wave: { x: 42, y: 167, width: 546, height: 602 },
   laser: { x: 624, y: 163, width: 382, height: 595 },
   sword: { x: 1107, y: 160, width: 548, height: 607 },
+}
+
+export const SPIRIT_GUARDIAN_FRAMES: Record<CompanionElement, SpriteFrame> = {
+  metal: { x: 0, y: 0, width: 420, height: 793 },
+  wood: { x: 370, y: 0, width: 450, height: 793 },
+  water: { x: 760, y: 0, width: 440, height: 793 },
+  fire: { x: 1160, y: 0, width: 450, height: 793 },
+  earth: { x: 1520, y: 0, width: 463, height: 793 },
 }
 
 export const HERO_SPRITE_BASE_HEIGHT = 112
@@ -270,7 +280,6 @@ interface UltimateSword {
   speed: number; size: number; pierce: number; splash: number; chain: number; freeze: number; burn: number
   visual: UltimateVisual; homing: boolean; hitIds: Set<number>
 }
-type UltimateVisual = 'sword' | 'meteor' | 'wave' | 'lightning' | 'frost' | 'phoenix' | 'void' | 'blade' | 'dragon' | 'army'
 interface UltimateProfile {
   count: number; damageMul: number; speed: number; size: number; delayStep: number
   pierce: number; splash: number; chain: number; freeze: number; burn: number
@@ -429,6 +438,7 @@ export class QueyueGame {
   private heroAtlasImage: HTMLImageElement | null = null
   private monsterAtlasImage: HTMLImageElement | null = null
   private bossAtlasImage: HTMLImageElement | null = null
+  private spiritGuardiansAtlasImage: HTMLImageElement | null = null
   private raf = 0
   private started = false
   private destroyed = false
@@ -530,6 +540,7 @@ export class QueyueGame {
     this.heroAtlasImage = this.loadImage(heroAtlasUrl)
     this.monsterAtlasImage = this.loadImage(monsterAtlasUrl)
     this.bossAtlasImage = this.loadImage(bossAtlasUrl)
+    this.spiritGuardiansAtlasImage = this.loadImage(spiritGuardiansAtlasUrl)
     this.resetStats()
     canvas.addEventListener('pointerdown', this.onDown)
     canvas.addEventListener('pointermove', this.onMove)
@@ -2123,24 +2134,45 @@ export class QueyueGame {
   }
   private drawWingmen(): void {
     this.wingmen.forEach((wing, index) => {
-      const c = this.ctx; const p = this.wingPos(wing, index); const partner = wing.partner; const archetype = companionArchetype(partner); const attacking = wing.cd < 5
+      const c = this.ctx; const p = this.wingPos(wing, index); const partner = wing.partner; const element = companionElement(partner); const attacking = wing.cd < 5
+      if (imageReady(this.spiritGuardiansAtlasImage)) {
+        const frame = SPIRIT_GUARDIAN_FRAMES[element]
+        const targetHeight = 98
+        const targetWidth = targetHeight * frame.width / frame.height
+        const guardPulse = wing.guardCd > this.companionGuardCooldown(element) - 9
+        const lean = attacking ? -.11 : Math.sin(this.tick * .045 + index) * .018
+        const float = Math.sin(this.tick * .07 + index * 1.4) * 1.8
+        c.save(); c.translate(p.x, p.y + float)
+        c.fillStyle = 'rgba(2,8,9,.48)'; c.beginPath(); c.ellipse(0, 20, targetWidth * .27, 4.5, 0, 0, Math.PI * 2); c.fill()
+        c.globalAlpha = attacking ? .2 : .1; c.fillStyle = partner.accent; c.beginPath(); c.arc(0, -9, attacking ? 29 : 24, 0, Math.PI * 2); c.fill()
+        if (guardPulse) {
+          c.globalAlpha = .78; c.strokeStyle = partner.accent; c.lineWidth = 2.5
+          c.beginPath(); c.arc(0, -8, 30 + (this.tick % 8) * 1.4, 0, Math.PI * 2); c.stroke()
+          c.globalAlpha = .92; c.fillStyle = PAL.paper; c.font = 'bold 10px "STKaiti", serif'; c.textAlign = 'center'; c.fillText(companionElementLabel(element), 0, -38)
+        }
+        c.globalAlpha = 1; c.rotate(lean)
+        if (attacking) {
+          c.save(); c.translate(-7, 0); c.globalAlpha = .18; c.shadowColor = partner.accent; c.shadowBlur = 14
+          c.drawImage(this.spiritGuardiansAtlasImage!, frame.x, frame.y, frame.width, frame.height, -targetWidth / 2, 22 - targetHeight, targetWidth, targetHeight)
+          c.restore()
+        }
+        c.drawImage(this.spiritGuardiansAtlasImage!, frame.x, frame.y, frame.width, frame.height, -targetWidth / 2, 22 - targetHeight, targetWidth, targetHeight)
+        c.globalAlpha = attacking ? .9 : .42; c.strokeStyle = partner.accent; c.lineWidth = attacking ? 2.5 : 1.5
+        c.beginPath(); c.ellipse(0, 20, targetWidth * .24, 3.6, 0, 0, Math.PI * 2); c.stroke()
+        c.restore()
+        return
+      }
+
+      const archetype = companionArchetype(partner)
       c.save(); c.translate(p.x, p.y); c.scale(.66, .66); c.lineCap = 'round'; c.lineJoin = 'round'
       c.fillStyle = 'rgba(0,0,0,.44)'; c.beginPath(); c.ellipse(0, 19, 15, 4, 0, 0, Math.PI * 2); c.fill()
       c.globalAlpha = attacking ? .28 : .11; c.fillStyle = partner.accent; c.beginPath(); c.arc(0, -2, attacking ? 27 : 21, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1
       c.fillStyle = partner.color; c.beginPath(); c.moveTo(-11, -6); c.quadraticCurveTo(-17, 7, -13, 19); c.lineTo(13, 19); c.quadraticCurveTo(17, 7, 11, -6); c.closePath(); c.fill()
-      c.fillStyle = partner.accent; c.beginPath(); c.moveTo(-11, -7); c.lineTo(-20, 2); c.lineTo(-12, 8); c.lineTo(-6, 1); c.closePath(); c.fill(); c.beginPath(); c.moveTo(11, -7); c.lineTo(20, 2); c.lineTo(12, 8); c.lineTo(6, 1); c.closePath(); c.fill()
+      c.fillStyle = partner.accent; c.beginPath(); c.moveTo(-11, -7); c.lineTo(-20, 2); c.lineTo(-12, 8); c.lineTo(-6, 1); c.closePath(); c.fill()
+      c.beginPath(); c.moveTo(11, -7); c.lineTo(20, 2); c.lineTo(12, 8); c.lineTo(6, 1); c.closePath(); c.fill()
       c.strokeStyle = PAL.ink; c.lineWidth = 7; c.beginPath(); c.moveTo(-5, 14); c.lineTo(-7, 23); c.moveTo(5, 14); c.lineTo(7, 23); c.stroke()
-      c.fillStyle = 'rgb(220,176,133)'; c.beginPath(); c.arc(0, -14, 8, 0, Math.PI * 2); c.fill(); c.fillStyle = PAL.ink; c.beginPath(); c.arc(0, -18, 8.5, Math.PI, Math.PI * 2); c.fill()
-      c.strokeStyle = partner.accent; c.lineWidth = 2; c.beginPath(); c.moveTo(-6, 2); c.lineTo(6, 2); c.moveTo(0, -3); c.lineTo(0, 9); c.stroke()
-      if (archetype === 'ranger') {
-        c.strokeStyle = partner.accent; c.lineWidth = 3; c.beginPath(); c.arc(18, 1, 11, -1.15, 1.15); c.stroke(); c.beginPath(); c.moveTo(22, -9); c.lineTo(22, 11); c.stroke()
-      } else if (archetype === 'mystic' || archetype === 'support') {
-        c.strokeStyle = partner.accent; c.lineWidth = 4; c.beginPath(); c.moveTo(18, -10); c.lineTo(18, 21); c.stroke(); c.fillStyle = PAL.paper; c.beginPath(); c.arc(18, -13, archetype === 'support' ? 5 : 4, 0, Math.PI * 2); c.fill()
-      } else if (archetype === 'guardian') {
-        c.fillStyle = partner.accent; c.beginPath(); c.moveTo(13, -5); c.lineTo(26, -1); c.lineTo(23, 15); c.lineTo(13, 18); c.closePath(); c.fill(); c.strokeStyle = PAL.paper; c.lineWidth = 1.5; c.stroke()
-      } else {
-        c.strokeStyle = partner.accent; c.lineWidth = 4; c.beginPath(); c.moveTo(10, 4); c.lineTo(30, attacking ? -5 : 3); c.stroke(); c.fillStyle = PAL.paper; c.beginPath(); c.moveTo(34, attacking ? -7 : 3); c.lineTo(27, -1); c.lineTo(28, 6); c.closePath(); c.fill()
-      }
+      c.fillStyle = PAL.paper; c.beginPath(); c.arc(0, -14, 8, 0, Math.PI * 2); c.fill(); c.fillStyle = PAL.ink; c.beginPath(); c.arc(0, -18, 8.5, Math.PI, Math.PI * 2); c.fill()
+      c.strokeStyle = partner.accent; c.lineWidth = archetype === 'guardian' ? 6 : 4; c.beginPath(); c.moveTo(10, 4); c.lineTo(30, attacking ? -5 : 3); c.stroke()
       c.restore()
     })
   }
@@ -2182,50 +2214,9 @@ export class QueyueGame {
     for (const sword of this.ultimateSwords) {
       const waiting = sword.age <= sword.delay; const alpha = waiting ? .38 + .28 * Math.sin((this.tick + sword.delay) * .2) : 1
       c.save(); c.translate(sword.x, sword.y); c.rotate(sword.angle); c.scale(sword.size, sword.size)
-      c.globalAlpha = alpha
-      if (sword.visual === 'meteor') {
-        c.strokeStyle = sword.color; c.lineWidth = 10; c.globalAlpha *= .3; c.beginPath(); c.moveTo(-40, 0); c.lineTo(0, 0); c.stroke()
-        c.globalAlpha = alpha; c.fillStyle = 'rgb(255,111,55)'; c.beginPath(); c.arc(3, 0, 8, 0, Math.PI * 2); c.fill(); c.fillStyle = PAL.gold; c.beginPath(); c.arc(5, -1, 4, 0, Math.PI * 2); c.fill()
-      } else if (sword.visual === 'wave') {
-        this.drawMountainRiverWave(sword, alpha)
-      } else if (sword.visual === 'lightning') {
-        c.strokeStyle = sword.color; c.lineWidth = 5; c.beginPath(); c.moveTo(-25, 0); c.lineTo(-11, -7); c.lineTo(-3, 6); c.lineTo(8, -6); c.lineTo(21, 0); c.stroke()
-        c.strokeStyle = PAL.paper; c.lineWidth = 1.5; c.stroke()
-      } else if (sword.visual === 'frost') {
-        c.strokeStyle = sword.color; c.lineWidth = 4; c.beginPath(); c.arc(0, 0, 12, 0, Math.PI * 2); c.stroke()
-        for (let arm = 0; arm < 6; arm++) { c.rotate(Math.PI / 3); c.beginPath(); c.moveTo(0, 0); c.lineTo(17, 0); c.stroke() }
-      } else if (sword.visual === 'phoenix') {
-        c.fillStyle = sword.color; c.beginPath(); c.moveTo(24, 0); c.lineTo(-2, -7); c.lineTo(-23, -20); c.lineTo(-14, 0); c.lineTo(-23, 20); c.lineTo(-2, 7); c.closePath(); c.fill()
-        c.fillStyle = PAL.gold; c.beginPath(); c.moveTo(22, 0); c.lineTo(8, -4); c.lineTo(8, 4); c.closePath(); c.fill()
-      } else if (sword.visual === 'void') {
-        c.fillStyle = 'rgba(13,6,24,.92)'; c.beginPath(); c.arc(0, 0, 13, 0, Math.PI * 2); c.fill(); c.strokeStyle = sword.color; c.lineWidth = 4; c.stroke()
-        c.globalAlpha = alpha * .55; c.beginPath(); c.arc(0, 0, 20 + Math.sin(this.tick * .2) * 3, .2, Math.PI * 1.7); c.stroke()
-      } else if (sword.visual === 'dragon') {
-        c.strokeStyle = sword.color; c.lineWidth = 12; c.beginPath(); c.moveTo(-44, 0); c.bezierCurveTo(-20, -12, 2, 12, 27, 0); c.stroke()
-        c.fillStyle = PAL.paper; c.beginPath(); c.moveTo(42, 0); c.lineTo(24, -11); c.lineTo(29, 0); c.lineTo(24, 11); c.closePath(); c.fill()
-        c.strokeStyle = PAL.gold; c.lineWidth = 3; c.beginPath(); c.moveTo(29, -8); c.lineTo(38, -17); c.moveTo(29, 8); c.lineTo(38, 17); c.stroke()
-      } else if (sword.visual === 'army') {
-        c.fillStyle = sword.color; this.roundRect(-8, -8, 16, 18, 4); c.fill(); c.beginPath(); c.arc(0, -12, 6, 0, Math.PI * 2); c.fill()
-        c.strokeStyle = PAL.paper; c.lineWidth = 3; c.beginPath(); c.moveTo(5, -4); c.lineTo(27, 0); c.stroke(); c.fillStyle = PAL.gold; c.beginPath(); c.moveTo(31, 0); c.lineTo(24, -4); c.lineTo(24, 4); c.closePath(); c.fill()
-      } else {
-        const bladeScale = sword.visual === 'blade' ? .72 : 1
-        c.scale(bladeScale, bladeScale)
-        c.globalAlpha = alpha * .22; c.strokeStyle = sword.color; c.lineWidth = waiting ? 11 : 8; c.beginPath(); c.moveTo(-18, 0); c.lineTo(15, 0); c.stroke()
-        c.globalAlpha = alpha; c.strokeStyle = sword.color; c.lineWidth = 3; c.beginPath(); c.moveTo(-17, 0); c.lineTo(12, 0); c.stroke(); c.strokeStyle = PAL.paper; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-8, 0); c.lineTo(13, 0); c.stroke()
-        c.fillStyle = sword.color; c.beginPath(); c.moveTo(18, 0); c.lineTo(10, -4); c.lineTo(10, 4); c.closePath(); c.fill(); c.strokeStyle = PAL.gold; c.lineWidth = 2; c.beginPath(); c.moveTo(-10, -5); c.lineTo(-10, 5); c.stroke()
-      }
+      drawUltimateVisual(c, sword.visual, sword, alpha, this.tick)
       c.restore()
     }
-  }
-  private drawMountainRiverWave(sword: UltimateSword, alpha: number): void {
-    const c = this.ctx
-    const pulse = .86 + Math.sin((this.tick + sword.delay) * .18) * .1
-    c.globalAlpha = alpha * .16; c.fillStyle = sword.color; c.beginPath(); c.moveTo(-58, 0); c.lineTo(-35, -15); c.lineTo(-20, -9); c.lineTo(-3, -28); c.lineTo(13, -12); c.lineTo(30, -22); c.lineTo(57, 0); c.lineTo(30, 22); c.lineTo(5, 12); c.lineTo(-18, 24); c.lineTo(-35, 10); c.closePath(); c.fill()
-    c.globalAlpha = alpha * .46; c.strokeStyle = sword.color; c.lineWidth = 10; c.beginPath(); c.moveTo(-62, 8); c.bezierCurveTo(-24, -8, 9, 16, 61, -2); c.stroke()
-    c.globalAlpha = alpha * pulse; c.strokeStyle = PAL.paper; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-62, 2); c.bezierCurveTo(-20, -13, 17, 9, 64, -5); c.stroke()
-    c.globalAlpha = alpha * .72; c.strokeStyle = PAL.gold; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-47, -5); c.lineTo(-31, -22); c.lineTo(-18, -10); c.lineTo(-2, -30); c.lineTo(14, -13); c.lineTo(28, -24); c.lineTo(43, -8); c.stroke()
-    c.globalAlpha = alpha * .24; c.strokeStyle = PAL.paper; c.lineWidth = 1; c.beginPath(); c.moveTo(-54, 17); c.quadraticCurveTo(-8, 30, 52, 10); c.moveTo(-49, 23); c.quadraticCurveTo(2, 35, 47, 18); c.stroke()
-    c.globalAlpha = alpha; c.fillStyle = PAL.paper; c.beginPath(); c.moveTo(70, -5); c.lineTo(56, -11); c.lineTo(61, -3); c.lineTo(52, 5); c.lineTo(68, 3); c.closePath(); c.fill()
   }
   private drawTraces(): void { const c = this.ctx; for (const trace of this.traces) { const alpha = Math.max(0, 1 - trace.life / trace.max); c.globalAlpha = alpha * .22; c.strokeStyle = trace.color; c.lineWidth = trace.width + 8; c.beginPath(); trace.points.forEach((point, index) => index ? c.lineTo(point.x, point.y) : c.moveTo(point.x, point.y)); c.stroke(); c.globalAlpha = alpha; c.strokeStyle = trace.color; c.lineWidth = trace.width; c.stroke(); c.strokeStyle = PAL.paper; c.lineWidth = Math.max(2, trace.width * .28); c.stroke() } c.globalAlpha = 1 }
   private drawRings(): void { const c = this.ctx; c.lineWidth = 8; for (const ring of this.rings) { c.globalAlpha = Math.max(0, 1 - ring.life / 30); c.strokeStyle = ring.color; c.beginPath(); c.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2); c.stroke() } c.globalAlpha = 1 }

@@ -371,16 +371,23 @@ function VictoryCinematic({ snap, onRestart }: { snap: GameSnapshot; onRestart: 
           </div>
         </section>
         <div className="victory-summary">
-          <p className="panel-kicker">十关尽破 · 长夜将阑</p>
-          <h2>却月长明</h2>
-          <div className="victory-epilogue">
-            <p>蚀月魔君坠下云海时，东方尚未泛白。先照亮孤峰的，是一城百姓从窗前重新举起的灯。</p>
-            <p>城门终于开启，却没有凯旋的鼓声。三名守烽人只是把残火添进灯盏，坐在断桥尽头，看月幕上最后一道裂痕缓缓合拢。</p>
-            <p>后来史官写道：“却月”并非驱月西退，“长明”也不是永无黑夜。它只意味着，每逢长夜抵城，总有人先一步站到光前。</p>
+          <div className="victory-summary-art" aria-hidden="true">
+            <img src={epilogueLanternsReturn} alt="" />
+            <span>却月守成</span>
           </div>
-          <div className="victory-score">{snap.score.toLocaleString()}<span>得分</span></div>
-          <p className="stat-line">击杀 <b>{snap.kills}</b> · 时长 <b>{snap.seconds}</b> 秒 · 等级 <b>{snap.level}</b></p>
-          <div className="panel-actions"><button className="btn" onClick={onRestart}>再战十关</button></div>
+          <section className="victory-ledger" aria-label="通关战绩">
+            <p className="panel-kicker">十关尽破 · 长夜将阑</p>
+            <h2>却月长明</h2>
+            <blockquote>月会西沉，灯在人手。</blockquote>
+            <dl className="victory-record">
+              <div><dt>斩敌</dt><dd>{snap.kills}</dd></div>
+              <div><dt>历时</dt><dd>{snap.seconds}<small>息</small></dd></div>
+              <div><dt>境界</dt><dd>{snap.level}<small>重</small></dd></div>
+            </dl>
+            <div className="victory-score">{snap.score.toLocaleString()}<span>战绩</span></div>
+            <p className="victory-closing">城门无鼓，只见万灯次第。此夜以后，烽火仍须有人守，长明却已有了名字。</p>
+            <div className="panel-actions"><button className="btn" onClick={onRestart}>再守长明</button></div>
+          </section>
         </div>
       </div>
     </div>

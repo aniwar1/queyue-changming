@@ -15,6 +15,7 @@ import {
   isCreatureVisualForm,
   isDemonVisualForm,
   QueyueGame,
+  SPIRIT_GUARDIAN_FRAMES,
   sweptLaserIntersectsProjectile,
   bossFormName,
 } from './engineRuntime'
@@ -72,6 +73,12 @@ describe('data-driven attack forms', () => {
   it('renders every playable hero at exactly half the previous atlas height', () => {
     expect(HERO_SPRITE_SIZE_MULTIPLIER).toBe(.5)
     expect(HERO_SPRITE_BASE_HEIGHT * HERO_SPRITE_SIZE_MULTIPLIER).toBe(56)
+  })
+
+  it('gives all five elemental spirit guardians a dedicated generated sprite frame', () => {
+    expect(Object.keys(SPIRIT_GUARDIAN_FRAMES)).toEqual(['metal', 'wood', 'water', 'fire', 'earth'])
+    expect(new Set(Object.values(SPIRIT_GUARDIAN_FRAMES).map((frame) => `${frame.x}:${frame.width}`)).size).toBe(5)
+    expect(Object.values(SPIRIT_GUARDIAN_FRAMES).every((frame) => frame.height === 793)).toBe(true)
   })
 
   it('gives every hero a readable windup, strike, and recovery instead of a static firing pose', () => {
