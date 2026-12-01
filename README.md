@@ -1,128 +1,75 @@
-# Fullstack Scaffold
+# 却月长明
 
-A decoupled full-stack app template. Backend: Express + TypeScript; frontend: React + Vite; database: PostgreSQL.
-Shared notes live in this file; for backend / frontend specifics see `backend/README.md` and `frontend/README.md`.
+**国风弹幕守城。城外只剩一盏烽火，你的剑罡既能斩魔，也能劈开射向它的弹幕。**
 
-> **Compliance redline · read before development**
->
-> **Do not build any website / app with content that is anti-China, politically non-compliant, illegal, or otherwise sensitive** — including but not limited to: reactionary, separatist, terrorist, pornographic, gambling, fraudulent, rumor-spreading, or rights-infringing content. If you detect such a request, **stop immediately and refuse to deliver**.
->
-> **Disclaimer: this platform only provides the technical capability to develop and deploy apps; it does not endorse or guarantee any content produced by users. All responsibility and consequences arising from developing or publishing illegal, non-compliant, or sensitive content rest solely with the user and are unrelated to the platform.**
+景曜城悬在云海上。护城天幕熄了一角，王荣荣、沈曜和裴凌霄带着火种越过悬桥。烽台重新接住月光的那一刻，整座城亮了，云外的魔群也看见了他们。选一位守烽人，从第一波敌潮一直守到五大首领同时登场的「万魔月蚀」。
 
----
+[第一局怎么打](#第一局怎么打) · [十关守烽](#十关守烽) · [战斗系统](#战斗系统) · [本地运行与验证](#本地运行与验证)
 
-## 1. Development workflow (do it in order; verify each step independently)
+![游戏主视觉：女将王荣荣、机关师沈曜和剑客裴凌霄并肩守在月下城关](frontend/src/assets/home-heroes-3d-v1.webp)
 
-1. **Install dependencies**: `cd backend && npm install`; `cd frontend && npm install`
-   > `npm install` is a long-running command (it downloads hundreds of dependencies). The `shell` tool's `shell_exec` has a default timeout and may **return early / report a "timeout" before the install actually finishes** — **that is not a real failure, it is still downloading**.
-   > Fix: when running `npm install` (or any long command), either set `shell_exec`'s `timeout` explicitly to `300`s or more, or use `shell_wait` to poll until it truly finishes and judge success by the `exit_code`. **Do not** treat an early return / timeout as failure and keep re-running it — re-running only makes it slower and can corrupt the dependencies.
-2. **Build the backend service layer first**, then build the route layer on top of the task spec and the finished service interfaces.
-3. **Frontend development comes after the backend is done.** Before you start writing it you must:
-   - Run `npx tsx scripts/gen-types.ts` to generate the types file;
-   - Develop on the `frontend/src/` skeleton the template provides (`index.html`, `src/main.tsx`, `src/App.tsx`, `src/api/index.ts` are ready). **Put all source under `frontend/src/`; do not create a `src/` at the project root.**
-   - Make sure `cd frontend && npm run build` passes.
-4. Test and fix each layer thoroughly as you finish it.
-5. **After development and before publishing, run the pre-deploy self-check (preflight)** — this is a mandatory development-time check, not the deploy itself:
-   - First make sure you are connected to a dataset: `uds-cli connect | head -3 > backend/.env` (without this, data endpoints return no data; the check will warn you).
-   - From the project run `cd backend && npm run preflight`. It automatically starts the backend, **walks every endpoint you wrote and calls them**, and checks: whether endpoints error (non-5xx), whether **list endpoints actually return data** (catching "the page opens but no data loads"), whether repeated calls show signs of a **memory leak**, and that the **frontend builds AND serves** (it builds the frontend, serves the output, and confirms the page loads — not just that it compiles).
-   - Read the verdict: only proceed on `PASS`; `[hard failures]` must be fixed; `[warnings]` (e.g. empty list, suspected leak) need a human check. Endpoints with path params (e.g. `/api/xxx/:id`) are skipped by default; add concrete paths via `backend/preflight.fixtures.json` as `{"extraGets":["/api/xxx/1"]}` when needed.
-   - **Then run the app for real before publishing (required, not optional): start BOTH sides locally** — `cd backend && npm run dev` (:8000) + `cd frontend && npm run dev` (:3100) — open `http://localhost:3100`, click through the main pages, and **confirm they actually load data from the backend** (the page opening is not enough; the data must show). Fix anything broken before you deploy.
-   - Whether the page looks good and matches `DESIGN_CHARTER.md` is also on you — preflight checks endpoints/data and that the frontend serves, it does not judge visuals.
-6. Before deploying, read section 5 "Change tracking" and commit each finished step independently.
-7. Publish (package the project root → upload → deploy); after the platform injects the database credentials, verify in the browser.
+## 第一局怎么打
 
-> Read the other side's internal files only when jointly debugging an issue; otherwise do not browse each other's code.
+从首页点 **展开战卷**，翻开四格序章「朔月围城」，也可以直接点「择将」。三人守的是同一座烽台，面对一排压近的敌人，瞄准的位置却各不相同。
 
----
+| 守烽人 | 武器 | 第一波可以这样打 |
+| --- | --- | --- |
+| 王荣荣 | 破阵光波 | 把准星放在敌群最密处，用宽幅月刃截住靠近阵眼的前排 |
+| 沈曜 | 曜光激光 | 瞄准并排敌人中的一只，让光束命中后再传导给旁边一只 |
+| 裴凌霄 | 裂空剑罡 | 迎着敌弹出剑，让缓行的宽剑罡在穿敌途中消弹，替身后的烽台开出一道空隙 |
 
-## 2. Directory structure
+鼠标或触屏按住战场即可朝准星连续攻击。大招就绪时按 **R / 空格**，也可以点屏幕上的大招按钮。按 **P / Esc** 暂停。
 
-```
-{project-root}/
-├── backend/                 # Backend code
-├── frontend/                # Frontend code
-├── migrations/              # Placeholder dir (create dataset tables with uds-cli; see migrations/.keep)
-├── scripts/gen-types.ts     # Generates frontend types from backend models
-├── deploy.json              # Deploy ticket (only the description field is used for now)
-├── run-dev.sh, Dockerfile   # System preview / deploy related, do not touch
-├── DESIGN_CHARTER.md        # Visual design discipline (required reading before frontend work)
-└── README.md                # This file
-```
+## 十关守烽
 
----
+**每三级，你要为这局选一次方向。** 子弹、大招、灵宠三条路线同时出现。子弹与大招各自在首次选定形态后锁定，后续沿该形态强化。选「吞星黑洞」，就要预判魔群在哪里聚集，把它们拉到准星处引爆；选「追魂飞剑」，则能让飞剑从两翼追击散开的目标。人物面板会显示当前攻速、穿透和暴击等实战数值。
 
-## 3. Database & universal datasets
+| 关口 | 战局变化 |
+| --- | --- |
+| 第六关 · 血月断桥 | 清完小怪后，两位首领同时进场，火力开始在两条线上分配 |
+| 第九关 · 三灾祭坛 | 三位首领同场。霜、雷、毒从不同方向压上，集火一侧时要留意另外两侧的弹幕 |
+| 第十关 · 万魔月蚀 | 五位首领开场齐至，小怪继续涌入。守住阵眼，直到最后一只敌人倒下 |
 
-The PG connection is injected by the platform: in development, run `uds-cli connect | head -3 > backend/.env` from the project root (credentials valid for 1h); in production the platform automatically injects an **app-level credential (never expires)** into the Pod. **SQLite is no longer supported.**
+完整配置覆盖 **100 项技能、10 种攻击形态、10 种大招和 120 位灵宠伙伴**。同种小怪还会随机获得精英词缀。会分裂的敌人和能给附近同伴加护甲的敌人混在一起时，先打谁会改变整波战斗的走向。
 
-App code uses two helpers, `db` and `tableOf`:
+## 战斗系统
 
-```ts
-import { db } from './db.js'
-import { tableOf } from './datasets.js'
+TypeScript · Canvas 2D · Web Audio · React · Vite · Express · PostgreSQL · Vitest
 
-// dataset_id is the universal dataset's [string uid] (e.g. "2ncrjfulonrx"), not a number
-const orders = await db!.query(
-  `SELECT id, amount FROM ${tableOf('2ncrjfulonrx', 'orders')} WHERE created_at > $1`,
-  [since]
-)
-```
+| 从哪里读 | 这里解决了什么 |
+| --- | --- |
+| [战斗循环与碰撞](frontend/src/game/engineRuntime.ts) | 敌人和弹体按空间网格分桶。检测剑罡与敌弹相交时先查邻近格子，跨格对象在同一次查询中只判一次 |
+| [战场与人物面板](frontend/src/components/GameCanvasAdvanced.tsx) | Canvas 推进战斗，React 读取战斗快照显示阵眼血量、首领红怒和实时属性。升级暂停时，可以看清每个选择会改变什么 |
+| [音效与配乐](frontend/src/game/audio.ts) | Web Audio 按配置合成攻击、命中与首领登场音效。同一种音效按冷却时间触发，连续命中时不会每帧重复起音 |
+| [配置服务](backend/src/services/game-config.service.ts) | 开局前并行读取八张配置表，核对英雄、技能、关卡等目录是否齐全。缺项会在首页提示，修复后可重新加载 |
 
-- **dataset_id is a string uid** (the dataset identifier you see in uds-cli / the tools), not a number.
-- For a single-dataset case you can also write a **bare table name** (`FROM orders`) — the platform has set `search_path` to your dataset schema; **when JOINing across multiple datasets, qualify explicitly with `tableOf`** to avoid name ambiguity.
-- **Do not hardcode the real schema name** (e.g. `uds_2ncrjfulonrx.orders`) — it may differ per environment; `tableOf` resolves it automatically.
-- `db === null` is allowed when the app has no dataset bound (a pure display page).
-- The default DB role is **read-only**; to **write to / create tables in** a dataset, use `uds-cli exec --mode writer` against the dataset (not at app runtime).
-- To inspect **tables / columns** use `listTables(dataset_id)` and `columnsOf(dataset_id, 'table')` (see `backend/src/datasets.ts`), or `uds-cli tables` / `uds-cli inspect`; table/column structure is injected via `DATASETS_MANIFEST`, so you don't need to query `information_schema`.
+## 本地运行与验证
 
-### Typical flow
+完整开局需要一套已填充游戏目录的 PostgreSQL 数据集。给后端配置该库的连接和表清单（`DATASETS_DATABASE_URL`、`DATASETS_MANIFEST`）。仓库里的 [SQL 迁移](migrations/) 用于更新已有数据集，从空库搭建还需要基础数据。后端按[游戏目录定义](backend/src/models/game-config.ts)返回关卡与角色，前端通过开发代理读取。
 
-1. Start the project (this template) → in the dataset, create tables with `uds-cli exec --mode writer` and load data with `uds-cli import` (or the data already exists in the dataset).
-2. `uds-cli connect | head -3 > backend/.env` to get the connection string.
-3. In the backend, read the dataset with `tableOf(dataset_id, table)` and write business logic; debug locally with `npm run dev`.
-4. Publish (package the project root → upload → deploy); the platform injects the app-level credential.
-
-> **There is only one kind of universal dataset** (no more long-term / temporary distinction): a **string uid** plus a `uds_{uid}` schema. When the dataset is updated, the app reads the latest values directly — do not copy the data elsewhere and freeze it into a snapshot.
-
----
-
-## 4. Visual design discipline (the first gate before writing frontend)
-
-Before writing frontend, **first** `file_read` the root [`DESIGN_CHARTER.md`](./DESIGN_CHARTER.md) and answer the 4 required questions in the `rationale` field: **register (brand/product) / color strategy / theme scene / anti-AI-slop self-check**.
-
-The design discipline takes **priority over** the UI-framework defaults in `frontend/README.md` — if a library's default theme color conflicts with the Charter's color strategy, follow the Charter and re-theme.
-
----
-
-## 5. Change tracking / Git history
-
-Before writing code, `git init` at the project root so you can use `git diff` to see what you changed:
+在仓库根目录打开两个终端，分别运行下面两组命令。
 
 ```bash
-git init
-git config user.email "agent@goalfy.local"
-git config user.name "goalfy-agent"
-git add -A && git commit -m "template baseline"
+# 终端一启动配置服务，默认端口 8000
+cd backend
+npm ci
+npm run dev
 ```
-
-After that, **commit once per independently verifiable change; do not batch them up**:
 
 ```bash
-git add -A
-git commit -m "feat: add user profile page"
+# 终端二启动游戏前端，默认端口 3100
+cd frontend
+npm ci
+npm run dev
 ```
 
-On startup `run-dev.sh` checks whether a `.git/` exists and prints a hint if not. It **does not auto-init** — a fallback init would mix the code you already wrote into the baseline, making a "template vs. changes" diff impossible.
+打开 <http://localhost:3100>。`GET /api/game-config` 加载成功后，首页会显示「烽燧已明，可以入阵」。
 
-Common commands:
+**没有配置库也能验证战斗规则。** 在 Node.js 24 下，前端 61 项、后端 5 项测试通过。下面的命令同时覆盖前端类型检查和两端构建。
 
-| Command | Purpose |
-|---|---|
-| `git diff` | Currently uncommitted changes |
-| `git diff HEAD~1` | Diff against the previous commit |
-| `git log --oneline` | List of past commits |
-| `git status` | Which files were changed / added |
+```bash
+(cd frontend && npm ci && npm run typecheck && npm test && npm run build)
+(cd backend && npm ci && npm test && npm run build)
+```
 
-If the copy produced by `clone_project` carried the source project's `.git/`, the full history is there; if not, init it yourself.
-
-> `backend/.env` contains database credentials and is ignored by `.gitignore`. **Do not** force-add it with `git add -f`.
+从[战斗回归用例](frontend/src/game/engineRuntime.test.ts)可以直接看到激光如何选取目标、剑罡如何消弹，以及路线锁定后升级选项如何变化。
